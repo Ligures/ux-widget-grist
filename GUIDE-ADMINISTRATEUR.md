@@ -35,7 +35,7 @@ Le bouton **⚙ Configurer** n'apparaît qu'aux administrateurs : les personnes 
 ### Ouvrir la configuration
 
 Le bouton **⚙ Configurer** ouvre un panneau sur la moitié droite de l'écran :
-- l'**aperçu de la disposition** reste affiché en haut ;
+- l'**aperçu de la disposition** reste affiché en haut ; un clic sur un bloc de l'aperçu déplie ses réglages et y conduit ;
 - chaque option est expliquée au **survol** de son libellé (soulignement en pointillés) ;
 - rien n'est appliqué avant **Enregistrer**, et **Annuler** ferme le panneau sans rien changer.
 
@@ -53,11 +53,11 @@ Le bouton **⚙ Configurer** ouvre un panneau sur la moitié droite de l'écran 
 
 1. **Vues disponibles** : choisir une page Grist, puis cocher ses vues. On peut combiner des vues de plusieurs pages.
 2. **Vues retenues** : chaque vue cochée devient un bloc.
-   - Les flèches ↑ ↓ règlent l'ordre ; ✕ retire le bloc (la vue Grist n'est pas supprimée).
+   - L'ordre se règle en faisant glisser la poignée ⠿ d'une vue ou d'un séparateur (souris ou doigt ; un trait montre la place d'arrivée), ou avec les flèches ↑ ↓ ; ✕ retire le bloc (la vue Grist n'est pas supprimée). Un nom trop long est coupé par « … » ; il s'affiche en entier au survol, avec la page et la table.
    - **+ Ajouter un séparateur** (0.9.7.0) : titre de partie, avec une ligne de commentaire facultative, une largeur (6 : toute la largeur) et une colonne de départ (1 par défaut ; par exemple 5 et 1/3 pour annoncer une colonne de droite). Placez-le avec ↑ ↓ devant les vues qu'il annonce. Il est masqué quand aucune vue n'est affichée entre lui et le séparateur suivant (droits, blocs vides). Avec « Combler automatiquement les espaces libres » (3. Disposition), une vue peut remonter dans un espace libre au-dessus d'un séparateur : décochez l'option si c'est gênant. Pour une page en deux colonnes, « Empiler les blocs sans trous » colle chaque séparateur aux vues de sa colonne ; sans cette option, il s'aligne sur la rangée de la colonne voisine.
    - Les réglages de chaque bloc sont **repliés par défaut** : restent visibles son titre, ses flèches, sa largeur, sa colonne et son nombre de lignes. ▸ / ▾ déplie ou replie un bloc ; **Tout déplier** et **Tout replier** agissent sur tous. Une vue que l'on vient d'ajouter s'ouvre dépliée.
    - Déplié, un bloc présente ses réglages dans des encadrés titrés, toujours dans le même ordre :
-     - **Affichage**, commun à toutes les vues : niveau du titre, sous-titre, taille, état à l'ouverture, « À la ligne », « Figer à l'écran », « Seulement si la page a d'autres données », « Liste de sélection » ;
+     - **Affichage**, commun à toutes les vues : niveau du titre, sous-titre, taille, état à l'ouverture, « À la ligne », « Figer à l'écran », « Liste de sélection » ;
      - puis les encadrés propres au type de vue, s'il y a lieu : **Tableau**, **Fiches**, **Édition**, **Liste de sélection**, **Filtre rapide**, et pour les cartes **Points**, **Contour des points**, **QPV**, **Zones sous les points**.
    - Chaque bloc a ses réglages :
 
@@ -70,7 +70,6 @@ Le bouton **⚙ Configurer** ouvre un panneau sur la moitié droite de l'écran 
 | À l'ouverture | Bloc replié ou déplié à l'arrivée sur la page |
 | À la ligne | Le bloc commence une nouvelle rangée |
 | Figer à l'écran | Le bloc reste visible pendant le défilement d'un bloc voisin. Plusieurs blocs figés d'une même colonne s'empilent. Un bloc déplié trop haut défile à l'intérieur de son cadre ; un bloc dont même l'en-tête ne tient plus défile normalement, sous les autres |
-| Seulement si la page a d'autres données | Quand le bloc n'a aucune ligne (par exemple un tableau de saisie encore vide, avec « + Ajouter une ligne »), il n'apparaît que si au moins un autre bloc de la page en a. Une page entièrement vide ne le montre pas |
 | Édition des champs | Autorise la modification des valeurs (droits Grist respectés) |
 | Ajout et suppression de lignes | Tableaux et listes de fiches, avec « Édition des champs » : boutons « + Ajouter une ligne » et « − Supprimer la ligne » en bas du bloc. Si le bloc est lié à une sélection, la nouvelle ligne y est rattachée. Le bloc reste affiché même vide. Droits de création et de suppression Grist requis : sinon l'action est refusée avec un message |
 | Masquer les noms des champs | Fiches et listes de fiches : seules les valeurs sont affichées ; le nom du champ apparaît au survol de la valeur |
@@ -86,7 +85,7 @@ Le bouton **⚙ Configurer** ouvre un panneau sur la moitié droite de l'écran 
   - **Mode ultracompact** : les blocs prennent la largeur de leurs données.
   - **Combler automatiquement les espaces libres** : un petit bloc peut remonter dans un trou.
   - **Empiler les blocs sans trous** : chaque colonne s'empile indépendamment.
-- L'ordre des blocs se règle par les flèches ↑ ↓ de chaque vue, leur largeur, leur colonne et leur hauteur en lignes par les listes de la vue ; l'aperçu en haut du panneau montre le résultat.
+- L'ordre des blocs se règle par glisser-déposer ou par les flèches ↑ ↓ de chaque vue, leur largeur, leur colonne et leur hauteur en lignes par les listes de la vue ; l'aperçu en haut du panneau montre le résultat.
 
 ### Filtre rapide
 
@@ -170,6 +169,7 @@ Les réglages d'une carte sont regroupés en quatre encadrés.
 
 Le widget ne règle plus les couleurs (0.9.7.0) :
 - **graphiques avancés** : couleurs réglées dans l'éditeur du graphique, dans Grist, reprises telles quelles ;
+- **légende des graphiques avancés** (0.9.7.4, hors camemberts) : dessinée par le widget sous le graphique, sur une ligne tant qu'il y a la place, sans jamais recouvrir l'axe ; un clic sur une série la masque ou la réaffiche. Elle apparaît si le graphique la demande (Style → Legend), sinon dès deux séries ; sa position et son orientation réglées dans Grist ne sont pas reprises ;
 - **graphiques natifs** : palette du widget, dans l'ordre d'apparition des catégories ou des séries. Pour des couleurs fixes, utilisez un graphique avancé.
 
 ### Bloc-notes

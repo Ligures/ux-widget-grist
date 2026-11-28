@@ -1,4 +1,4 @@
-/* UX widget grist — script principal (version 0.9.7.2). Développeur : Ligures. Licence MIT (voir LICENSE).
+/* UX widget grist — script principal (version 0.9.7.4). Développeur : Ligures. Licence MIT (voir LICENSE).
    Chargé par index.html, à la fin du corps de la page. Voir le sommaire ci-dessous.
    Depuis 0.9.5, deux parties sont chargées à la demande (loadPart), dans le même espace global :
      ux-carte.js  : cartes (Leaflet, zonages, QPV, impression et export d'une carte), si la page a une carte ;
@@ -43,7 +43,7 @@
  hideEmptyBlocks, tableMaxHeight, chartHeight, dataTable }
      Bloc (blocks[i]) : id = identifiant de la vue Grist (_grist_Views_section)
  Séparateur (0.9.7.0) : { id: "sepN", sep: true, name, note, width, start (0.9.7.2) } dans la liste des blocs
- Disposition : width (1-6), start, rows, fw (flux), newLine, height, sticky, startFold, needOthers, subDesc (description de la vue en sous-titre), hLevel (2 : titre en h2 ; sinon h3)
+ Disposition : width (1-6), start, rows, fw (flux), newLine, height, sticky, startFold, subDesc (description de la vue en sous-titre), hLevel (2 : titre en h2 ; sinon h3)
  Tableaux/fiches : colWidths, rowCount, asList, cardW, editable, addable, showEmpty, hideLabels
  Texte (Markdown) : mdSize, mdEdit (modifiable depuis la page), mdNote (aspect bloc-notes)
  Liste de sélection : asSelect, selCol, selOrder, selGroup, selGroupOrder, syncId
@@ -61,7 +61,7 @@
 /* ---------- État et constantes ---------- */
 // DEFAULTS — options d'une page neuve. KIND — libellé des types de vues Grist (parentKey).
 // SUPPORTED — types affichables. DEFAULT_WIDTH — largeur initiale (en sixièmes) d'un bloc ajouté.
-const VERSION = "0.9.7.2"; // voir CHANGELOG.md
+const VERSION = "0.9.7.4"; // voir CHANGELOG.md
 const DEFAULTS = {
   name: "Page composée",
   title: "",
@@ -125,7 +125,8 @@ function kindIcon(s, b) {
 }
 // kindTitle — Icône, type puis titre d'une vue (configuration).
 function kindTitle(s, b) {
-  return `${kindIcon(s, b)}<b class="ctype">${esc(viewKind(s, b)[1])}</b> <span class="ctitle">${esc(getInfo(s.id)?.title || `#${s.id}`)}</span>`;
+  // nom de la vue en bleu, précédé de l'icône de son type, puis le type en gris (0.9.7.3)
+  return `${kindIcon(s, b)}<b class="ctitle">${esc(getInfo(s.id)?.title || `#${s.id}`)}</b> <span class="ctype">${esc(viewKind(s, b)[1])}</span>`;
 }
 const DEFAULT_WIDTH = { record: 6, single: 2, detail: 6, chart: 3, custom: 3 };
 // BRAND — couleur principale des graphiques et cartes : bleu France (DSFR) ou rouge bordeaux du style neutre (voir applyTheme)
@@ -3323,11 +3324,14 @@ async function renderAdvChart(info, rows, body, jobs) {
   const layout = {
     ...JSON.parse(JSON.stringify(spec.layout || {})),
     autosize: true,
-    margin: { l: 45, r: 10, t: spec.layout?.title ? 34 : 10, b: 40 },
+    // marge réglée dans Grist reprise ; sinon, place en haut pour le titre ou les étiquettes au-dessus des barres
+    margin: { l: 45, r: 10, t: spec.layout?.title ? 34 : data.some((t) => t?.type === "bar" && (t.text !== undefined || t.texttemplate) && t.textposition !== "inside" && t.textposition !== "none") ? 24 : 10, b: 40, ...(spec.layout?.margin || {}) },
     font: { family: "Marianne, Arial, sans-serif", size: 11, color: cssVar("--texte2") || "#3a3a3a" },
     paper_bgcolor: cssVar("--carte") || "#fff",
     plot_bgcolor: cssVar("--carte") || "#fff",
   };
+  // barres : étiquettes placées à l'extérieur affichées en entier, même au-delà de la zone du graphique (0.9.7.3)
+  for (const t of data) if (t?.type === "bar" && t.cliponaxis === undefined) t.cliponaxis = false;
   // axes : grilles et traits aux couleurs du thème, sauf réglage explicite du graphique
   for (const k of ["xaxis", "yaxis", ...Object.keys(layout).filter((x) => /^[xy]axis\d+$/.test(x))]) {
     const ax = (layout[k] = { ...(layout[k] || {}) });
@@ -3359,6 +3363,11 @@ async function renderAdvChart(info, rows, body, jobs) {
   body.innerHTML = '<div class="plot-box"></div>';
   const el = body.querySelector(".plot-box");
   delete layout.height;
+  // légende (0.9.7.4) : hors camemberts, dessinée par le widget sous le graphique (une ligne tant qu'il y a la place,
+  //   jamais sur l'axe) ; celle de Plotly est masquée. Affichée si le graphique la demande, sinon dès deux séries.
+  const ownLegend = !pies.length && layout.showlegend !== false;
+  const wantLegend = spec.layout?.showlegend;
+  if (ownLegend) layout.showlegend = false;
   jobs.push(async () => {
     await loadPlotly();
     new ResizeObserver(() => {
@@ -3366,7 +3375,38 @@ async function renderAdvChart(info, rows, body, jobs) {
       Plotly.Plots.resize(el);
     }).observe(el);
     await Plotly.newPlot(el, data, layout, { displayModeBar: false, responsive: true });
+    if (ownLegend) plotLegend(el, wantLegend, String(spec.layout?.legend?.traceorder || "").includes("reversed"));
   });
+}
+// plotLegend — Légende HTML d'un graphique avancé, d'après les séries calculées par Plotly (_fullData : séries
+//   éclatées par regroupement comprises). Un clic sur une entrée masque ou réaffiche sa série (si elle correspond à
+//   une trace du graphique).
+function plotLegend(el, want, reversed) {
+  const fd = (el._fullData || []).filter((t) => t.showlegend !== false && t.visible !== false && t.type !== "pie");
+  if (want === false || (want !== true && fd.length < 2)) return;
+  const colorOf = (t) => {
+    const c = t.marker?.color ?? t.line?.color ?? t.fillcolor;
+    return Array.isArray(c) ? c[0] : typeof c === "string" ? c : "#999";
+  };
+  const counts = new Map();
+  for (const t of el._fullData || []) counts.set(t.index, (counts.get(t.index) || 0) + 1);
+  const list = reversed ? [...fd].reverse() : fd;
+  const box = document.createElement("div");
+  box.className = "plegend";
+  box.innerHTML = list
+    .map((t) => {
+      const solo = counts.get(t.index) === 1; // série non éclatée : on peut la masquer
+      return `<span class="pleg${solo ? " tog" : ""}${t.visible === "legendonly" ? " off" : ""}"${solo ? ` data-ti="${t.index}" role="button" tabindex="0" title="Masquer / afficher cette série"` : ""}><i style="background:${esc(colorOf(t))}"></i>${esc(t.name ?? "")}</span>`;
+    })
+    .join("");
+  box.addEventListener("click", (e) => {
+    const it = e.target.closest(".pleg.tog");
+    if (!it) return;
+    const shown = !it.classList.toggle("off");
+    Plotly.restyle(el, { visible: shown ? true : "legendonly" }, [Number(it.dataset.ti)]);
+  });
+  el.parentElement?.querySelector(".plegend")?.remove();
+  el.after(box);
 }
 // graphiques avancés à l'impression : redessinés à la largeur du bloc sur le papier (A4 paysage, 277 mm utiles)
 window.addEventListener("beforeprint", () => {
@@ -3517,8 +3557,7 @@ async function render() {
 
   let current = "",
     shown = 0,
-    splashI = 0, // blocs mis en forme (progression de l'écran de chargement)
-    withData = 0; // blocs qui ont au moins une ligne (option « seulement si la page a d'autres données »)
+    splashI = 0; // blocs mis en forme (progression de l'écran de chargement)
   const dataNames = []; // leurs titres, pour le diagnostic de la console
   let
     interrupted = false;
@@ -3586,14 +3625,12 @@ async function render() {
           }
           const el = blockShell(b, info, KIND[info.kind], qfCtl, row2); // le filtre reste affiché pour revenir à « Tous »
           el.classList.add("empty");
-          if (b.needOthers) el.classList.add("needothers"); // retiré après coup si aucun autre bloc n'a de données
           el.querySelector(".bb").textContent = "Aucune donnée";
           if (blockAddable(b, info)) el.querySelector(".bb").insertAdjacentHTML("beforeend", addBtn(b, false));
           frag.append(el);
           continue;
         }
         if (rows.length) {
-          withData++;
           dataNames.push(`${info.title} (${rows.length})`);
         }
         const searchable =
@@ -3636,14 +3673,6 @@ async function render() {
         frag.append(el);
       }
     }
-    // bloc vide réglé « seulement si la page a d'autres données » (0.9.5.5) : retiré quand aucun autre bloc n'en a
-    if (!withData)
-      [...frag.children]
-        .filter((el) => el.classList.contains("needothers"))
-        .forEach((el) => {
-          skipped.empty.push(el.querySelector(".bt")?.textContent || "");
-          el.remove();
-        });
   } finally {
     clearInterval(watch);
     if (current) status("");

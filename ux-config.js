@@ -1,4 +1,4 @@
-/* UX widget grist — panneau de configuration ⚙ (version 0.9.7.2). Développeur : Ligures. Licence MIT (voir LICENSE).
+/* UX widget grist — panneau de configuration ⚙ (version 0.9.7.4). Développeur : Ligures. Licence MIT (voir LICENSE).
    Chargé à la demande par ux-widget.js (openConfig → loadPart("config")), après ux-carte.js dont il utilise les
    réglages de zonage. Partage l'espace global de ux-widget.js, qui doit être chargé avant.
    Contenu : brouillon de configuration (draft), réglages par bloc (renderConfig), couleurs des cartes et des
@@ -196,6 +196,63 @@ function secLabel(id) {
   const i = getInfo(id);
   return i ? `${i.title} · ${KIND[i.kind] || i.kind}` : `#${id}`;
 }
+// gotoBlock — (0.9.7.4) Déplie les réglages d'un bloc et fait défiler la configuration jusqu'à lui (clic dans l'aperçu).
+function gotoBlock(id) {
+  cfgOpen.add(id);
+  renderConfig();
+  const li = $(`.chosen > li[data-bid="${id}"]`),
+    body = $(".pbody");
+  if (!li || !body) return;
+  body.scrollTop += li.getBoundingClientRect().top - body.getBoundingClientRect().top - 8;
+  li.classList.add("flash");
+  setTimeout(() => li.classList.remove("flash"), 1200);
+}
+// Glisser-déposer (0.9.7.4) : la poignée ⠿ d'une vue ou d'un séparateur le déplace dans « 2. Vues retenues »
+//   (souris et écran tactile) ; un trait indique la place d'arrivée.
+let dragMove = null;
+$("#panel").addEventListener("pointerdown", (ev) => {
+  const h = ev.target.closest(".dragh");
+  if (!h || ev.button > 0) return;
+  const li = h.closest(".chosen > li[data-i]");
+  if (!li) return;
+  ev.preventDefault();
+  h.setPointerCapture(ev.pointerId);
+  li.classList.add("dragging");
+  dragMove = { from: Number(li.dataset.i), to: null, li, h };
+});
+$("#panel").addEventListener("pointermove", (ev) => {
+  if (!dragMove) return;
+  const body = $(".pbody"),
+    br = body.getBoundingClientRect();
+  if (ev.clientY < br.top + 30) body.scrollTop -= 12; // défilement près des bords
+  else if (ev.clientY > br.bottom - 30) body.scrollTop += 12;
+  const items = [...document.querySelectorAll(".chosen > li[data-i]")];
+  document.querySelectorAll(".drop-before, .drop-after").forEach((x) => x.classList.remove("drop-before", "drop-after"));
+  let to = items.length;
+  for (const it of items) {
+    const r = it.getBoundingClientRect();
+    if (ev.clientY < r.top + r.height / 2) {
+      to = Number(it.dataset.i);
+      it.classList.add("drop-before");
+      break;
+    }
+  }
+  if (to === items.length && items.length) items[items.length - 1].classList.add("drop-after");
+  dragMove.to = to;
+});
+const dragEnd = (apply) => {
+  if (!dragMove) return;
+  const { from, to, li } = dragMove;
+  dragMove = null;
+  li.classList.remove("dragging");
+  document.querySelectorAll(".drop-before, .drop-after").forEach((x) => x.classList.remove("drop-before", "drop-after"));
+  if (!apply || to === null || to === from || to === from + 1) return;
+  const [b] = draft.blocks.splice(from, 1);
+  draft.blocks.splice(to > from ? to - 1 : to, 0, b);
+  renderConfig();
+};
+$("#panel").addEventListener("pointerup", () => dragEnd(true));
+$("#panel").addEventListener("pointercancel", () => dragEnd(false));
 // renderConfig — Construit le panneau de configuration. Chaque changement modifie `draft` puis reconstruit le panneau.
 function renderConfig() {
   const m = S.meta;
@@ -227,7 +284,7 @@ function renderConfig() {
     .map(
       (b) =>
         (draft.flux && b.newLine ? '<span class="brk"></span>' : "") +
-        `<div style="${placement(b, m.sections.get(b.id).parentKey, !!draft.flux)}" title="${esc(secLabel(b.id))}">${esc(getInfo(b.id)?.title || "")}</div>`,
+        `<div style="${placement(b, m.sections.get(b.id).parentKey, !!draft.flux)}" title="${esc(secLabel(b.id))} — clic : aller à ses réglages" data-goto="${b.id}">${esc(getInfo(b.id)?.title || "")}</div>`,
     )
     .join("");
   // libellé avec explication au survol
@@ -248,10 +305,10 @@ function renderConfig() {
       .map((b, i) => {
         // séparateur (0.9.7.0) : nom, commentaire, largeur ; il se place et se déplace comme une vue
         if (b.sep)
-          return `<li class="sepitem"><div class="chead"><span class="cname">— Séparateur —</span>
+          return `<li class="sepitem" data-bid="${esc(b.id)}" data-i="${i}"><div class="chead"><span class="dragh" title="Glisser pour déplacer">⠿</span><span class="cname">— Séparateur —</span>
 <button class="icon-btn" data-up="${i}" title="Placer avant l'élément précédent">↑</button><button class="icon-btn" data-down="${i}" title="Placer après l'élément suivant">↓</button>
 <button class="icon-btn" data-rm="${i}" title="Retirer le séparateur">✕</button></div>
-<div class="ctrls lay">${L("Nom", `<input type="text" data-sepname="${i}" value="${esc(b.name || "")}" placeholder="Titre de la partie" style="width:220px">`, "Titre affiché par le séparateur.")}${L("Commentaire", `<input type="text" data-sepnote="${i}" value="${esc(b.note || "")}" placeholder="facultatif" style="width:280px">`, "Ligne de texte en gris sous le nom (facultative).")}${draft.flux ? "" : `${L("Largeur", `<select data-f="width" data-i="${i}">${widths.map(([v, l]) => `<option value="${v}" ${String(v) === String(b.width || 6) ? "selected" : ""}>${l}</option>`).join("")}</select>`, "Part de la largeur de la page occupée par le séparateur (6 : toute la largeur). Il est masqué si aucune vue n'est affichée entre lui et le séparateur suivant.")}${L("Colonne", `<select data-f="start" data-i="${i}">${[1, 2, 3, 4, 5, 6].map((v) => `<option value="${v}" ${v === (Number(b.start) || 1) ? "selected" : ""}>${v}</option>`).join("")}</select>`, "Colonne de départ du séparateur dans la grille de 6 colonnes : par exemple 5 pour annoncer une colonne de droite de largeur 1/3.")}`}</div></li>`;
+<div class="ctrls lay">${L("Nom", `<input type="text" data-sepname="${i}" value="${esc(b.name || "")}" placeholder="Titre de la partie" style="width:140px">`, "Titre affiché par le séparateur.")}${L("Commentaire", `<input type="text" data-sepnote="${i}" value="${esc(b.note || "")}" placeholder="facultatif" style="width:170px">`, "Ligne de texte en gris sous le nom (facultative).")}${draft.flux ? "" : `${L("Largeur", `<select data-f="width" data-i="${i}">${widths.map(([v, l]) => `<option value="${v}" ${String(v) === String(b.width || 6) ? "selected" : ""}>${l}</option>`).join("")}</select>`, "Part de la largeur de la page occupée par le séparateur (6 : toute la largeur). Il est masqué si aucune vue n'est affichée entre lui et le séparateur suivant.")}${L("Colonne", `<select data-f="start" data-i="${i}">${[1, 2, 3, 4, 5, 6].map((v) => `<option value="${v}" ${v === (Number(b.start) || 1) ? "selected" : ""}>${v}</option>`).join("")}</select>`, "Colonne de départ du séparateur dans la grille de 6 colonnes : par exemple 5 pour annoncer une colonne de droite de largeur 1/3.")}`}</div></li>`;
         const s = m.sections.get(b.id);
         if (!s)
           return `<li><span style="color:var(--rouge)">Vue #${b.id} introuvable (supprimée ?)</span><button class="icon-btn" data-rm="${i}" title="Retirer de la page">✕</button></li>`;
@@ -261,7 +318,7 @@ function renderConfig() {
         const isFiche = ["single", "detail", "record"].includes(s.parentKey),
           isMap = s.parentKey === "custom" && isMapSection(s);
         const fold = !cfgOpen.has(b.id);
-        return `<li class="${fold ? "folded" : ""}"><div class="chead"><button class="icon-btn fold-btn" data-fold="${b.id}" title="${fold ? "Afficher tous les réglages de ce bloc" : "Replier les réglages (garder la place dans la grille)"}" aria-expanded="${!fold}">${fold ? "▸" : "▾"}</button><span class="cname" title="${esc(secLabel(b.id))}">${kindTitle(s, b)} <small>— ${esc(m.pageOfView.get(s.parentId) || "")} · table ${esc(m.tables.get(s.tableRef)?.tableId || "?")}</small></span>
+        return `<li class="${fold ? "folded" : ""}" data-bid="${b.id}" data-i="${i}"><div class="chead"><span class="dragh" title="Glisser pour déplacer">⠿</span><button class="icon-btn fold-btn" data-fold="${b.id}" title="${fold ? "Afficher tous les réglages de ce bloc" : "Replier les réglages (garder la place dans la grille)"}" aria-expanded="${!fold}">${fold ? "▸" : "▾"}</button><span class="cname" title="${esc(`${secLabel(b.id)} — page ${m.pageOfView.get(s.parentId) || ""} · table ${m.tables.get(s.tableRef)?.tableId || "?"}`)}">${kindTitle(s, b)} <small>— ${esc(m.pageOfView.get(s.parentId) || "")} · table ${esc(m.tables.get(s.tableRef)?.tableId || "?")}</small></span>
 <button class="icon-btn" data-up="${i}" title="Placer avant la vue précédente">↑</button><button class="icon-btn" data-down="${i}" title="Placer après la vue suivante">↓</button>
 <button class="icon-btn" data-rm="${i}" title="Retirer de la page (la vue Grist n'est pas supprimée)">✕</button></div>
 ${
@@ -334,9 +391,10 @@ ${
       b.hLevel || 0,
     ),
     "Niveau du titre du bloc. H2 : titre intermédiaire, plus grand, pour les blocs principaux de la page ; H3 : titre habituel.",
-  )),(L(
-    "Sous-titre",
-    `<input type="checkbox" data-subd="${i}" ${b.subDesc ? "checked" : ""}> <span>afficher la description${String(s.description || "").trim() ? "" : " (vide)"}</span>`,
+  )),(C(
+    `data-subd="${i}"`,
+    b.subDesc,
+    `Sous-titre : description de la vue${String(s.description || "").trim() ? "" : " (vide)"}`,
     "Affiche sous le titre du bloc la description du widget saisie dans Grist (menu ⋮ de la vue → « Ajouter une description »). Décoché : la description reste accessible au survol du ⓘ.",
   )),(L(
     "Taille",
@@ -364,7 +422,7 @@ ${
       b.startFold || "",
     ),
     "État du bloc à l'ouverture de la page. Un bloc replié n'affiche que son titre ; un clic sur le titre le déplie.",
-  )),(C(`data-nl="${i}"`, b.newLine, "À la ligne", "Le bloc commence une nouvelle rangée, même s'il reste de la place à droite du bloc précédent.")),(C(`data-stk="${i}"`, b.sticky, "Figer à l'écran", "Le bloc reste visible pendant que l'on fait défiler un bloc voisin plus long.")),(C(`data-needo="${i}"`, b.needOthers, "Seulement si la page a d'autres données", "Quand ce bloc n'a aucune ligne (par exemple un tableau de saisie encore vide), il n'apparaît que si au moins un autre bloc de la page en a. Une page entièrement vide ne le montre donc pas ; dès qu'un autre bloc a des données, il s'affiche, avec « + Ajouter une ligne » s'il le propose.")),(C(`data-asel="${i}"`, isSelector(b), "Liste de sélection", "Affiche cette vue sous forme de liste déroulante dans l'en-tête : choisir une valeur pilote les blocs liés, comme un sélecteur."))].join(""))}
+  )),(C(`data-nl="${i}"`, b.newLine, "À la ligne", "Le bloc commence une nouvelle rangée, même s'il reste de la place à droite du bloc précédent.")),(C(`data-stk="${i}"`, b.sticky, "Figer à l'écran", "Le bloc reste visible pendant que l'on fait défiler un bloc voisin plus long.")),(C(`data-asel="${i}"`, isSelector(b), "Liste de sélection", "Affiche cette vue sous forme de liste déroulante dans l'en-tête : choisir une valeur pilote les blocs liés, comme un sélecteur."))].join(""))}
   ${G("Tableau", "Réglages propres aux tableaux.", (s.parentKey === "record" ? C(`data-rowcount="${i}"`, b.rowCount !== false, "Nombre de lignes", "Affiche en bas à droite du tableau le nombre de lignes (avec la recherche du bloc : « 12 sur 686 lignes »).") : "") + (s.parentKey === "record"
       ? L(
           "Largeur des colonnes",
@@ -1062,10 +1120,6 @@ $("#panel").addEventListener("change", (ev) => {
     draft.blocks[Number(t.dataset.rowcount)].rowCount = t.checked;
     return;
   }
-  if (t.dataset.needo) {
-    draft.blocks[Number(t.dataset.needo)].needOthers = t.checked;
-    return;
-  }
   if (t.dataset.nolab) {
     draft.blocks[Number(t.dataset.nolab)].hideLabels = t.checked;
     return;
@@ -1188,6 +1242,8 @@ $("#panel").addEventListener("change", (ev) => {
   }
 });
 $("#panel").addEventListener("click", async (ev) => {
+  const go = ev.target.closest("[data-goto]"); // aperçu : aller aux réglages du bloc (0.9.7.4)
+  if (go) return gotoBlock(Number(go.dataset.goto));
   const t = ev.target.closest("button");
   if (!t) return;
   const move = (i, d) => {

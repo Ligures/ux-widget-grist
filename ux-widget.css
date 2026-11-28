@@ -1,4 +1,4 @@
-/* UX widget grist — feuilles de style (version 0.9.7.3).
+/* UX widget grist — feuilles de style (version 0.9.7.4).
    Mise en page (grille de 6 colonnes), blocs, tableaux, fiches, cartes, panneau de configuration, impression.
    Chargée par index.html ; ne contient aucune donnée. */
 @font-face {
@@ -2396,6 +2396,34 @@ textarea.ed-input {
   padding: 0;
   overflow: hidden;
 }
+/* légende des graphiques avancés (0.9.7.4) : sous le graphique, sur une ligne tant qu'il y a la place */
+.plegend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 2px 12px;
+  padding: 2px 6px 4px;
+  font-size: 11px;
+  color: var(--texte2);
+}
+.pleg {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+.pleg i {
+  width: 11px;
+  height: 11px;
+  border-radius: 2px;
+  flex: none;
+}
+.pleg.tog {
+  cursor: pointer;
+}
+.pleg.off {
+  opacity: 0.4;
+}
 .chart-box {
   overflow: hidden;
 }
@@ -2915,6 +2943,50 @@ html.sombre .chosen li.sepitem > .chead .cname {
 }
 .chosen .cname {
   font-size: 13.5px;
+  /* titre trop long : coupé par « … », en entier au survol ; les boutons restent visibles (0.9.7.4) */
+  flex: 1 1 auto;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.chosen .chead > .icon-btn {
+  flex: none;
+}
+/* glisser-déposer (0.9.7.4) : poignée, élément déplacé, place d'arrivée */
+.chosen .dragh {
+  flex: none;
+  cursor: grab;
+  color: var(--muet);
+  font-size: 15px;
+  line-height: 1;
+  padding: 2px 1px;
+  touch-action: none;
+  user-select: none;
+}
+.chosen .dragh:hover {
+  color: var(--bleu);
+}
+.chosen > li.dragging {
+  opacity: 0.45;
+}
+.chosen > li.drop-before {
+  box-shadow: 0 -3px 0 var(--bleu);
+}
+.chosen > li.drop-after {
+  box-shadow: 0 3px 0 var(--bleu);
+}
+/* bloc atteint depuis l'aperçu */
+.chosen > li.flash {
+  outline: 3px solid var(--bleu);
+  outline-offset: 1px;
+  transition: outline-color 1s;
+}
+.preview [data-goto] {
+  cursor: pointer;
+}
+.preview [data-goto]:hover {
+  outline: 2px solid var(--bleu);
 }
 .ctitle {
   color: var(--bleu);
@@ -2969,6 +3041,32 @@ html.sombre .chosen li.sepitem > .chead .cname {
 }
 .chosen .ctrls label {
   margin: 1px 0;
+}
+/* réglages d'un bloc (0.9.7.4) : libellé à gauche, liste, case ou champ calé à droite */
+.chosen .ctrls > label,
+.chosen .mgrp > label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.chosen .ctrls > label > input[type="checkbox"]:first-child,
+.chosen .mgrp > label > input[type="checkbox"]:first-child {
+  order: 2;
+  margin-left: auto;
+}
+.chosen .ctrls > label:has(textarea),
+.chosen .mgrp > label:has(textarea) {
+  display: block;
+}
+/* séparateur : réglages sur une ligne (0.9.7.4) */
+.chosen li.sepitem > .ctrls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+}
+.chosen li.sepitem > .ctrls > label {
+  justify-content: flex-start;
 }
 .chosen .ctrls select {
   font-size: 12px;

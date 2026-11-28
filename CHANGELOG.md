@@ -26,6 +26,25 @@ Les versions antérieures à 0.5.0 ont été développées avant la mise en dép
 
 ---
 
+## [0.9.7.4] — Légende des graphiques sous le graphique, configuration au glisser-déposer — 2026-11-28
+
+### Utilisateurs
+- *Amélioré* — **Légende des graphiques avancés** (hors camemberts) : affichée sous le graphique, sur une seule ligne tant qu'il y a la place ; elle ne recouvre plus les textes de l'axe horizontal. Un clic sur une série la masque ou la réaffiche.
+
+### Administrateurs
+- *Nouveau* — **Glisser-déposer** dans « 2. Vues retenues » : la poignée ⠿ d'une vue ou d'un séparateur le déplace (souris ou écran tactile) ; les flèches ↑ ↓ restent.
+- *Nouveau* — **Aperçu de la disposition** : un clic sur un bloc déplie ses réglages et y fait défiler la configuration.
+- *Amélioré* — En-tête des vues retenues : nom trop long coupé par « … » (en entier au survol, avec la page et la table) ; les boutons ↑ ↓ ✕ restent visibles.
+- *Amélioré* — Réglages d'un bloc : libellé à gauche, liste, case ou champ calé à droite. Le sous-titre devient une case « Sous-titre : description de la vue ».
+- *Amélioré* — Séparateur : nom, commentaire, largeur et colonne sur une ligne (si la largeur du panneau le permet).
+- *Amélioré* — Graphiques avancés : la position et l'orientation de la légende réglées dans Grist ne sont plus reprises ; seul son affichage l'est (Style → Legend).
+- *Retiré* — Case **Seulement si la page a d'autres données** : un bloc vide suit l'option générale « Masquer les blocs sans données ». Les réglages enregistrés sont ignorés.
+
+### Développeurs
+- *Nouveau* — `plotLegend(el, want, reversed)` : légende HTML (`.plegend`, `.pleg`) d'après `el._fullData` (séries éclatées par regroupement comprises, sans bascule pour celles-ci), `Plotly.restyle` de `visible` ; `layout.showlegend = false` hors camemberts.
+- *Nouveau* — Configuration : `gotoBlock(id)` (`[data-goto]` dans l'aperçu, `li[data-bid]`, classe `flash`) ; glisser-déposer par événements `pointer*` sur `.dragh` (`setPointerCapture`, classes `dragging`, `drop-before`, `drop-after`, défilement de `.pbody` près des bords).
+- *Retiré* — `b.needOthers`, classe `needothers`.
+
 ## [0.9.7.3] — Étiquettes des barres, en-têtes de la configuration — 2026-11-25
 
 ### Utilisateurs
