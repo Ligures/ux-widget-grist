@@ -26,6 +26,14 @@ Les versions antérieures à 0.5.0 ont été développées avant la mise en dép
 
 ---
 
+## [0.9.7.5] — Réglages des encadrés lisibles — 2026-11-28
+
+### Administrateurs
+- *Corrigé* — Réglages d'un bloc (0.9.7.4) : dans les encadrés étroits (zones sous les points, points…), les libellés étaient coupés en quelques lettres. Ils restent entiers ; si la place manque, la liste passe dessous, calée à droite.
+
+### Développeurs
+- *Corrigé* — `.chosen .ctrls > label`, `.chosen .mgrp > label` : `flex-wrap`, `.lt` non rétrécissable, contrôle en `margin-left: auto`.
+
 ## [0.9.7.4] — Légende des graphiques sous le graphique, configuration au glisser-déposer — 2026-11-28
 
 ### Utilisateurs
