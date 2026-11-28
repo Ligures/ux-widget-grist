@@ -1,4 +1,4 @@
-/* UX widget grist — feuilles de style (version 0.9.7.4).
+/* UX widget grist — feuilles de style (version 0.9.7.5).
    Mise en page (grille de 6 colonnes), blocs, tableaux, fiches, cartes, panneau de configuration, impression.
    Chargée par index.html ; ne contient aucune donnée. */
 @font-face {
@@ -3049,6 +3049,23 @@ html.sombre .chosen li.sepitem > .chead .cname {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+}
+/* libellé jamais coupé : s'il manque de place, la liste passe dessous, calée à droite (0.9.7.5) */
+.chosen .ctrls > label,
+.chosen .mgrp > label {
+  flex-wrap: wrap;
+  row-gap: 1px;
+}
+.chosen .ctrls > label > .lt,
+.chosen .mgrp > label > .lt {
+  flex: 0 0 auto;
+  max-width: 100%;
+  white-space: normal;
+}
+.chosen .ctrls > label > :not(.lt),
+.chosen .mgrp > label > :not(.lt) {
+  margin-left: auto;
+  max-width: 100%;
 }
 .chosen .ctrls > label > input[type="checkbox"]:first-child,
 .chosen .mgrp > label > input[type="checkbox"]:first-child {
