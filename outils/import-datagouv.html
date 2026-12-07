@@ -173,7 +173,7 @@
   <div id="status"></div>
 </div>
 
-<p class="build-tag">build 2026-12-07-12 (intégré aux outils de UX widget grist)</p>
+<p class="build-tag">build 2026-12-07-13 (intégré aux outils de UX widget grist)</p>
 
 <script>
 const TABULAR_API = 'https://tabular-api.data.gouv.fr/api';
@@ -925,6 +925,7 @@ async function importData() {
       setStatus(
         `Import terminé dans "${state.targetTable}" : ${summary.added} ajoutée(s), ${summary.updated} mise(s) à jour` +
         (summary.obsoleted ? `, ${summary.obsoleted} marquée(s) obsolète(s)` : '') +
+        (summary.duplicates ? `, ${summary.duplicates} ligne(s) source ignorée(s) car leur clé était déjà présente dans l'import` : '') +
         (summary.scopeSkipped ? `.\nMarquage obsolète ignoré : aucun filtre associable à une colonne cible (voir étape 2/4).` : '.') +
         (summary.refWarning || ''),
         summary.refWarning ? 'error' : 'ok'
@@ -1097,6 +1098,7 @@ async function writeToGristUpsert(rows) {
   const toUpdateIds = [];
   const toUpdateFields = []; // parallèle à toUpdateIds
   const matchedKeys = new Set();
+  let duplicates = 0; // lignes source dont la clé a déjà été vue dans ce même import
 
   rows.forEach(row => {
     const fields = {};
@@ -1113,6 +1115,9 @@ async function writeToGristUpsert(rows) {
     // clé de type Référence/Référence multiple, on compare l'id de ligne résolu
     // (comme le fait existingKeyOf sur les lignes déjà présentes), pas le texte brut importé.
     const key = keyPairs.map(p => keyOf(resolved[p.targetId])).join('␟');
+    // Une seule ligne par clé : la première ligne source rencontrée est gardée,
+    // les suivantes sont ignorées (ex. une unité urbaine répétée pour chacune de ses communes).
+    if (matchedKeys.has(key)) { duplicates++; return; }
     matchedKeys.add(key);
     const existingIdx = existingKeyToRowIdx.get(key);
     if (existingIdx !== undefined) {
@@ -1179,6 +1184,7 @@ async function writeToGristUpsert(rows) {
     added: toAdd.length,
     updated: toUpdateIds.length,
     obsoleted: toObsoleteIds.length,
+    duplicates,
     scopeSkipped,
     refWarning: reportUnresolvedRefs(resolvers),
   };
