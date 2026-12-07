@@ -173,7 +173,7 @@
   <div id="status"></div>
 </div>
 
-<p class="build-tag">build 2026-12-07-13 (intégré aux outils de UX widget grist)</p>
+<p class="build-tag">build 2026-12-07-14 (intégré aux outils de UX widget grist)</p>
 
 <script>
 const TABULAR_API = 'https://tabular-api.data.gouv.fr/api';
@@ -958,15 +958,18 @@ async function buildRefResolvers(pairs) {
       const data = await grist.docApi.fetchTable(ref.table);
       const ids = data.id || [];
       const values = matchCol ? (data[matchCol] || []) : ids;
+      // Colonne de correspondance numérique (ou id de ligne) : comparaison en nombre.
+      const filled = values.filter(v => v != null && v !== '');
+      const numeric = filled.length > 0 && filled.every(v => typeof v === 'number');
       const byKey = new Map();
-      for (let i = 0; i < ids.length; i++) byKey.set(keyOf(values[i]), ids[i]);
-      cache[cacheKey] = byKey;
+      for (let i = 0; i < ids.length; i++) byKey.set(keyOf(values[i], numeric), ids[i]);
+      cache[cacheKey] = {byKey, numeric};
     }
-    const byKey = cache[cacheKey];
+    const {byKey, numeric} = cache[cacheKey];
     const resolver = {isList: ref.isList, unresolved: 0};
     resolver.resolve = (rawVal) => {
       if (rawVal == null || rawVal === '') return ref.isList ? ['L'] : 0;
-      const rowId = byKey.get(keyOf(rawVal));
+      const rowId = byKey.get(keyOf(rawVal, numeric));
       if (rowId === undefined) { resolver.unresolved++; return ref.isList ? ['L'] : 0; }
       return ref.isList ? ['L', rowId] : rowId;
     };
@@ -1027,12 +1030,23 @@ async function writeToGrist(rows) {
 
 // --- Écriture en mode upsert : ajoute, met à jour, et marque obsolètes les
 // lignes disparues (dans le périmètre des filtres résolvables). ---
-function keyOf(v) {
+function keyOf(v, numeric) {
   // Normalise aussi les valeurs de type Référence multiple (encodées en écriture
   // comme ['L', id1, id2, ...], mais relues comme un simple tableau [id1, id2, ...])
   // pour qu'une colonne clé de ce type compare la même chose des deux côtés.
   if (Array.isArray(v)) v = v.filter(x => x !== 'L').join(',');
+  // Colonne numérique : comparaison en nombre, pour que "00462", "462" et 462.0
+  // donnent la même clé. Les colonnes texte gardent leurs zéros ("01001" ≠ "1001").
+  if (numeric) {
+    if (typeof v === 'number') return String(v);
+    const t = String(v == null ? '' : v).trim().replace(/\s+/g, '').replace(',', '.');
+    if (/^[+-]?\d+(\.\d+)?$/.test(t)) return String(Number(t));
+  }
   return String(v == null ? '' : v).trim().replace(/\s+/g, ' ').toLowerCase();
+}
+
+function isNumericType(type) {
+  return type === 'Numeric' || type === 'Int';
 }
 
 function statusValueFor(isObsolete, colType) {
@@ -1070,7 +1084,7 @@ async function writeToGristUpsert(rows) {
   const existingCount = existingIds.length;
 
   function existingKeyOf(rowIdx) {
-    return keyPairs.map(p => keyOf((existing[p.targetId] || [])[rowIdx])).join('␟');
+    return keyPairs.map(p => keyOf((existing[p.targetId] || [])[rowIdx], isNumericType(colTypeById[p.targetId]))).join('␟');
   }
   const existingKeyToRowIdx = new Map();
   for (let i = 0; i < existingCount; i++) {
@@ -1084,13 +1098,14 @@ async function writeToGristUpsert(rows) {
     const idx = state.selectedCols.indexOf(f.col);
     const targetId = idx !== -1 ? state.targetColumns[idx] : null;
     if (!targetId) return; // filtre non résolvable localement : ignoré par sécurité
-    const allowed = (f.op === 'in' ? f.val.split(',') : [f.val]).map(keyOf);
-    resolvableFilters.push({targetId, allowed});
+    const numeric = isNumericType(colTypeById[targetId]);
+    const allowed = (f.op === 'in' ? f.val.split(',') : [f.val]).map(v => keyOf(v, numeric));
+    resolvableFilters.push({targetId, allowed, numeric});
   });
   const scopeSkipped = resolvableFilters.length === 0;
 
   function inScope(rowIdx) {
-    return resolvableFilters.every(rf => rf.allowed.includes(keyOf((existing[rf.targetId] || [])[rowIdx])));
+    return resolvableFilters.every(rf => rf.allowed.includes(keyOf((existing[rf.targetId] || [])[rowIdx], rf.numeric)));
   }
 
   // --- Prépare ajouts / mises à jour à partir des lignes source ---
@@ -1114,7 +1129,7 @@ async function writeToGristUpsert(rows) {
     // La clé doit comparer la MÊME forme de valeur des deux côtés : pour une colonne
     // clé de type Référence/Référence multiple, on compare l'id de ligne résolu
     // (comme le fait existingKeyOf sur les lignes déjà présentes), pas le texte brut importé.
-    const key = keyPairs.map(p => keyOf(resolved[p.targetId])).join('␟');
+    const key = keyPairs.map(p => keyOf(resolved[p.targetId], isNumericType(colTypeById[p.targetId]))).join('␟');
     // Une seule ligne par clé : la première ligne source rencontrée est gardée,
     // les suivantes sont ignorées (ex. une unité urbaine répétée pour chacune de ses communes).
     if (matchedKeys.has(key)) { duplicates++; return; }
