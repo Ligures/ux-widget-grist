@@ -226,6 +226,31 @@ Widget personnalisé Grist séparé, pour les administrateurs : il calcule les d
 - **Méthode exacte** : la distance routière n'est jamais inférieure à la distance à vol d'oiseau. Les candidates sont essayées par distance à vol d'oiseau croissante, et le calcul s'arrête dès que la N-ième meilleure distance routière est inférieure à la distance à vol d'oiseau de la suivante. Un estuaire ou une rade fait simplement essayer plus de candidates.
 - **Économie d'appels** : une paire déjà dans la table n'est jamais redemandée ; une paire connue dans l'autre sens est recopiée (`retour`). Relancer ne calcule que ce qui manque. Écritures par lots de 25 lignes : un arrêt ou une erreur ne perd rien.
 - **Volume** (0.9.6.9) : réglage **Lignes conservées par école** (5 par défaut) : seules les distances les plus courtes sont enregistrées, plus une par collège ; les autres trajets calculés ne servent qu'en mémoire. Une école qui a déjà ses lignes est passée à la relance. Le bouton **Nettoyer la table** supprime les lignes en trop d'un calcul précédent (les plus longues), sans appel au service.
+
+### Import data.gouv.fr (`outils/import-datagouv.html`)
+
+Widget personnalisé Grist séparé, pour les administrateurs : il importe dans une table Grist des lignes d'une ressource tabulaire de data.gouv.fr (API tabulaire `tabular-api.data.gouv.fr`), avec filtres, choix des colonnes et mise à jour incrémentale.
+
+- **Installation** : ajouter une vue « Widget personnalisé », adresse `https://ligures.github.io/ux-widget-grist/outils/import-datagouv.html`, accès **complet**. Chaque insertion du widget a sa propre configuration (ne pas dupliquer une vue existante pour en créer une nouvelle).
+- **Source** : URL du jeu de données, de la ressource, ou identifiant de ressource. Jusqu'à 3 filtres (égal à, contient, ne contient pas, dans la liste, différent de, est renseigné), choix libre des colonnes à importer.
+- **Table cible** : choisie dans le widget (aucun nom de table n'est imposé), avec une colonne cible par colonne source. Les colonnes de formule ne sont pas proposées : une colonne vide créée dans Grist doit d'abord être convertie en colonne de données.
+- **Colonnes de type Référence ou Référence multiple** : le widget propose de choisir la colonne de la table liée qui sert à retrouver la ligne correspondante. Une valeur sans correspondance laisse la référence vide et un avertissement s'affiche après l'import.
+- **Mise à jour incrémentale (upsert)** : les colonnes cochées « clé » identifient une ligne. Une ligne dont la clé existe déjà est mise à jour, une clé nouvelle est ajoutée. Une ligne présente dans la table mais absente de l'import, dans le périmètre des filtres, est marquée obsolète (colonne de statut au choix, booléenne ou texte) et jamais supprimée. Sans filtre associable à une colonne cible, le marquage obsolète est ignoré par sécurité.
+- **Configurations nommées** : la configuration complète peut être enregistrée, rechargée ou supprimée dans une table au choix, qui contient les colonnes `Nom`, `Config` et `MiseAJour` (le widget propose de les ajouter si elles manquent).
+- **Limites** : 20 000 lignes par import, pages de 200 lignes.
+
+### Import de fichier CSV / XLSX (`outils/import-fichier.html`)
+
+Widget personnalisé Grist séparé, pour les administrateurs : il importe dans une table Grist un fichier CSV, TXT, XLSX, XLS ou ODS. Le fichier est lu dans le navigateur et n'est envoyé nulle part. Même logique d'écriture que l'import data.gouv.fr.
+
+- **Installation** : ajouter une vue « Widget personnalisé », adresse `https://ligures.github.io/ux-widget-grist/outils/import-fichier.html`, accès **complet**.
+- **Lecture** : séparateur et encodage du CSV automatiques ou au choix (dont Windows-1252 pour un CSV d'Excel en français), feuille et ligne d'en-tête au choix. Dans un XLSX, une colonne de codes saisie comme un nombre perd ses zéros initiaux : la formater en texte dans le fichier.
+- **Table cible, colonnes, références** : comme pour l'import data.gouv.fr. Jusqu'à 3 filtres, appliqués aux lignes du fichier.
+- **Mise à jour incrémentale et lignes disparues** : colonnes « clé » ; le marquage obsolète des lignes absentes du fichier est limité aux colonnes cochées « périmètre » et ne supprime jamais de ligne. Au-delà d'un seuil (30 % des lignes du périmètre par défaut), une confirmation explicite est exigée.
+- **Analyse avant écriture** : le bouton **Analyser** affiche ce qui sera ajouté, mis à jour et marqué obsolète, sans rien écrire ; l'écriture n'a lieu qu'après **Écrire dans Grist**.
+- **Configurations nommées** : comme pour l'import data.gouv.fr (même table possible). Le fichier n'est pas enregistré.
+- **Bibliothèques** : PapaParse 5.4.1 (CSV) et SheetJS 0.18.5 (XLSX, XLS, ODS), chargées depuis jsDelivr.
+
 ---
 
 ## Sécurité et confidentialité
