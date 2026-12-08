@@ -767,6 +767,21 @@ async function importData() {
 // --- Résolution des colonnes cibles de type Référence / Référence multiple :
 // construit, pour chaque colonne cible concernée, une correspondance
 // valeur importée -> rowId réel dans la table référencée. ---
+// Marque une référence non trouvée : vide pour une ligne ajoutée, valeur actuelle
+// conservée pour une ligne mise à jour (voir emptyRef / currentRefValue).
+const UNRESOLVED = Symbol('référence non trouvée');
+
+function emptyRef(type) {
+  return /^RefList:/.test(type || '') ? ['L'] : 0;
+}
+
+// Valeur actuelle d'une colonne Référence, sous la forme attendue en écriture
+// (une Référence multiple est relue [id, ...] mais s'écrit ['L', id, ...]).
+function currentRefValue(v) {
+  if (Array.isArray(v)) return v[0] === 'L' ? v : ['L', ...v];
+  return v == null ? 0 : v;
+}
+
 async function buildRefResolvers(pairs) {
   const resolvers = {}; // targetId -> {isList, resolve(rawVal), unresolved: number}
   const cache = {}; // "table␟matchCol" -> Map(keyOf(valeur) -> rowId)
@@ -786,14 +801,19 @@ async function buildRefResolvers(pairs) {
       const numeric = filled.length > 0 && filled.every(v => typeof v === 'number');
       const byKey = new Map();
       for (let i = 0; i < ids.length; i++) byKey.set(keyOf(values[i], numeric), ids[i]);
-      cache[cacheKey] = {byKey, numeric};
+      const samples = [...new Set(filled.map(String))].slice(0, 5);
+      cache[cacheKey] = {byKey, numeric, samples};
     }
-    const {byKey, numeric} = cache[cacheKey];
-    const resolver = {isList: ref.isList, unresolved: 0};
+    const {byKey, numeric, samples} = cache[cacheKey];
+    const resolver = {isList: ref.isList, unresolved: 0, missing: new Set(), table: ref.table, matchCol: matchCol || 'id', targetSamples: samples};
     resolver.resolve = (rawVal) => {
       if (rawVal == null || rawVal === '') return ref.isList ? ['L'] : 0;
       const rowId = byKey.get(keyOf(rawVal, numeric));
-      if (rowId === undefined) { resolver.unresolved++; return ref.isList ? ['L'] : 0; }
+      if (rowId === undefined) {
+        resolver.unresolved++;
+        if (resolver.missing.size < 5) resolver.missing.add(String(rawVal));
+        return UNRESOLVED;
+      }
       return ref.isList ? ['L', rowId] : rowId;
     };
     resolvers[p.targetId] = resolver;
@@ -804,8 +824,11 @@ async function buildRefResolvers(pairs) {
 function reportUnresolvedRefs(resolvers) {
   const parts = Object.entries(resolvers)
     .filter(([, r]) => r.unresolved > 0)
-    .map(([targetId, r]) => `${targetId} (${r.unresolved})`);
-  return parts.length ? ` Attention : valeur(s) de référence non trouvée(s) — ${parts.join(', ')}.` : '';
+    .map(([targetId, r]) => `${targetId} (${r.unresolved}) : valeurs importées ${[...r.missing].map(v => `« ${v} »`).join(', ')}` +
+      ` ; valeurs de ${r.table}.${r.matchCol} ${r.targetSamples.map(v => `« ${v} »`).join(', ') || '(colonne vide)'}`);
+  return parts.length
+    ? `\nAttention : référence(s) non trouvée(s) — vide(s) pour les lignes ajoutées, valeur actuelle conservée pour les lignes mises à jour :\n${parts.join('\n')}`
+    : '';
 }
 
 // --- Écriture directe via docApi.applyUserActions (BulkAddRecord), sans mapColumnNames ---
@@ -839,7 +862,8 @@ async function writeToGrist(rows) {
     chunk.forEach(row => {
       pairs.forEach(p => {
         const raw = row[p.srcCol];
-        const val = resolvers[p.targetId] ? resolvers[p.targetId].resolve(raw) : convert(raw, colTypeById[p.targetId]);
+        let val = resolvers[p.targetId] ? resolvers[p.targetId].resolve(raw) : convert(raw, colTypeById[p.targetId]);
+        if (val === UNRESOLVED) val = emptyRef(colTypeById[p.targetId]);
         colValues[p.targetId].push(val);
       });
     });
@@ -941,9 +965,11 @@ async function writeToGristUpsert(rows) {
   rows.forEach(row => {
     const fields = {};
     const resolved = {}; // valeurs déjà résolues par pair.targetId (évite de résoudre deux fois pour la clé)
+    const unresolvedCols = [];
     pairs.forEach(p => {
       const raw = row[p.srcCol];
-      const val = resolvers[p.targetId] ? resolvers[p.targetId].resolve(raw) : convert(raw, colTypeById[p.targetId]);
+      let val = resolvers[p.targetId] ? resolvers[p.targetId].resolve(raw) : convert(raw, colTypeById[p.targetId]);
+      if (val === UNRESOLVED) { unresolvedCols.push(p.targetId); val = emptyRef(colTypeById[p.targetId]); }
       fields[p.targetId] = val;
       resolved[p.targetId] = val;
     });
@@ -959,6 +985,9 @@ async function writeToGristUpsert(rows) {
     matchedKeys.add(key);
     const existingIdx = existingKeyToRowIdx.get(key);
     if (existingIdx !== undefined) {
+      // Référence non trouvée : on réécrit la valeur actuelle de la ligne (plutôt que de
+      // retirer la colonne, car un lot de mises à jour prend ses colonnes sur sa première ligne).
+      unresolvedCols.forEach(c => { fields[c] = currentRefValue((existing[c] || [])[existingIdx]); });
       toUpdateIds.push(existingIds[existingIdx]);
       toUpdateFields.push(fields);
     } else {
