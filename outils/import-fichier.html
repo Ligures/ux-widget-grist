@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="fr" data-fr-scheme="light">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-eval' https://docs.getgrist.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; font-src https://cdn.jsdelivr.net data:; img-src 'self' https://cdn.jsdelivr.net data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
+<title>Import fichier CSV / XLSX → Grist</title>
+<!--
+  Widget Custom Grist générique : importe un fichier CSV ou XLSX (choisi par
+  l'utilisateur, lu dans le navigateur, rien n'est envoyé ailleurs) dans une
+  table Grist existante, avec :
+    - appairage des colonnes du fichier aux colonnes de la table ;
+    - mise à jour incrémentale (upsert) sur une clé composite ;
+    - résolution des colonnes Référence / Référence multiple (y compris
+      bidirectionnelles) par une colonne de correspondance de la table liée ;
+    - marquage « obsolète » (jamais de suppression) des lignes absentes du
+      fichier, limité à un périmètre et protégé par un seuil ;
+    - analyse préalable (aucune écriture) puis confirmation ;
+    - configurations nommées enregistrées dans une table Grist.
+
+  Complète le widget « import-datagouv.html » (même logique d'écriture, source
+  différente). Les configurations enregistrées contiennent un champ « widget »
+  pour ne pas être confondues entre les deux widgets.
+
+  Bibliothèques : PapaParse (CSV, jsDelivr), SheetJS 0.20.3 (XLSX, servi depuis lib/). Habillage : DSFR.
+
+  Installation : vue « Widget personnalisé », accès complet, adresse
+  https://ligures.github.io/ux-widget-grist/outils/import-fichier.html
+-->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@gouvfr/dsfr@1.14.4/dist/dsfr.min.css" integrity="sha384-atVZ+aK6VI0nWyTEhKgze5InDJ+SWRRqa0BCZ2MTNyoOcBiHj1c3dGPdi6ML65B3" crossorigin="anonymous">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@gouvfr/dsfr@1.14.4/dist/utility/utility.min.css" integrity="sha384-5P5DFFqorcEBpfnK9WHu/Ralfr7ZxyCZh0ryaJbgucSvc71+qRYdGvNEcyMqQwa/" crossorigin="anonymous">
+<script src="https://docs.getgrist.com/grist-plugin-api.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js" integrity="sha384-D/t0ZMqQW31H3az8ktEiNb39wyKnS82iFY52QPACM+IjKW3jDUhyIgh2PApRqJZs" crossorigin="anonymous"></script>
+<!-- SheetJS 0.20.3 (cdn.sheetjs.com, corrige CVE-2023-30533 et CVE-2024-22363), servi depuis le dépôt :
+     les versions corrigées ne sont plus publiées sur npm ni jsDelivr. -->
+<script src="lib/xlsx-0.20.3.full.min.js"></script>
+<style>
+  :root { color-scheme: light; }
+  html, body {
+    background: var(--background-default-grey, #fff);
+    color: var(--text-default-grey, #1a1a1a);
+  }
+  body { padding: 1rem; font-size: 0.9rem; }
+
+  .widget-section {
+    margin-bottom: 1.25rem;
+    padding-bottom: 1rem;
+    border-bottom: 1px solid var(--border-default-grey, #ddd);
+  }
+  .widget-section:last-of-type { border-bottom: none; }
+  .widget-section h2 { font-size: 1rem; margin: 0 0 0.75rem; }
+
+  .fr-input-group, .fr-select-group, .fr-checkbox-group, .fr-fieldset, .fr-upload-group { margin-bottom: 0.75rem; }
+  .fr-btn { font-size: 0.85rem; }
+
+  .row { display: flex; gap: 0.5rem; margin-bottom: 0.5rem; align-items: flex-end; flex-wrap: wrap; }
+  .row > * { flex: 1; margin-bottom: 0 !important; min-width: 120px; }
+  .row .op { flex: 0 0 150px; }
+  .row .rm { flex: 0 0 auto; min-width: 0; }
+
+  .cols-list {
+    max-height: 260px; overflow-y: auto;
+    border: 1px solid var(--border-default-grey, #ddd);
+    padding: 0.5rem; border-radius: 4px;
+    display: grid; grid-template-columns: 1fr 1fr; gap: 0 0.75rem;
+  }
+  .cols-list .fr-checkbox-group { margin-bottom: 0.25rem; min-width: 0; }
+  .cols-list .fr-checkbox-group label { overflow-wrap: anywhere; }
+
+  .map-row { display: flex; gap: 0.5rem; margin-bottom: 0.5rem; align-items: center; flex-wrap: wrap; }
+  .map-row .src { flex: 0 0 40%; font-size: 0.85rem; overflow-wrap: anywhere; }
+  .map-row .fr-select-group { flex: 1; margin-bottom: 0 !important; }
+  .map-row .fr-checkbox-group { flex: 0 0 auto; margin-bottom: 0 !important; white-space: nowrap; }
+  .map-row .ref-match { flex: 0 0 40%; margin-left: 2.5rem; margin-bottom: 0 !important; }
+  .map-row .hint { margin: 0 0 0.25rem 2.5rem; flex-basis: 100%; }
+
+  #counter { font-size: 0.85rem; color: var(--text-mention-grey, #666); margin: 0.25rem 0 0; }
+  .hint { font-size: 0.8rem; color: var(--text-mention-grey, #666); margin-top: 0.35rem; }
+  .toolbar { display: flex; gap: 0.5rem; margin-top: 0.5rem; flex-wrap: wrap; }
+
+  #status, #plan .fr-alert { white-space: pre-wrap; }
+  #status { margin-top: 0.75rem; }
+  #status.fr-alert, #plan .fr-alert { padding: 0.75rem 1rem 0.75rem 3rem; font-size: 0.85rem; }
+  #plan { margin-top: 0.75rem; }
+  #plan ul { margin: 0.25rem 0 0.5rem; padding-left: 1.25rem; }
+  #plan .samples { font-size: 0.8rem; color: var(--text-mention-grey, #666); margin: 0.25rem 0 0.5rem; overflow-wrap: anywhere; }
+
+  table.preview { border-collapse: collapse; font-size: 0.75rem; margin-top: 0.5rem; }
+  table.preview th, table.preview td { border: 1px solid var(--border-default-grey, #ddd); padding: 2px 6px; max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  details.preview-box { margin-top: 0.5rem; overflow-x: auto; }
+
+  .build-tag { text-align: right; font-size: 0.7rem; color: var(--text-disabled-grey, #aaa); margin-top: 0.5rem; }
+</style>
+</head>
+<body>
+
+<div class="widget-section" id="secConfigStore">
+  <h2>Configuration enregistrée (optionnel)</h2>
+  <div class="hint">Sauvegarde la configuration (appairage, clés, filtres, options) dans une table Grist pour la recharger plus tard. Le fichier lui-même n'est jamais enregistré : après le chargement d'une configuration, il faut re-sélectionner le fichier.</div>
+  <div class="fr-select-group">
+    <label class="fr-label" for="configTable">Table de stockage des configurations</label>
+    <select class="fr-select" id="configTable"></select>
+  </div>
+  <div class="hint" id="configTableHint"></div>
+  <div class="row" id="configRow" style="display:none">
+    <div class="fr-select-group">
+      <label class="fr-label" for="configNameSelect">Configuration enregistrée</label>
+      <select class="fr-select" id="configNameSelect"><option value="">— nouvelle configuration —</option></select>
+    </div>
+    <div class="fr-input-group">
+      <label class="fr-label" for="configNameInput">Nom (pour enregistrer)</label>
+      <input class="fr-input" type="text" id="configNameInput" placeholder="ex. Annuaire établissements Bretagne">
+    </div>
+  </div>
+  <div class="toolbar" id="configButtons" style="display:none">
+    <button class="fr-btn fr-btn--sm" id="btnSaveConfig">Enregistrer la config actuelle</button>
+    <button class="fr-btn fr-btn--secondary fr-btn--sm" id="btnLoadConfig">Charger</button>
+    <button class="fr-btn fr-btn--tertiary-no-outline fr-btn--sm" id="btnDeleteConfig">Supprimer</button>
+  </div>
+  <div id="configStoreStatus"></div>
+</div>
+
+<div class="widget-section" id="secFile">
+  <h2>1. Fichier source (CSV ou XLSX)</h2>
+  <div class="fr-upload-group">
+    <label class="fr-label" for="fileInput">
+      Fichier à importer
+      <span class="fr-hint-text">CSV, TXT, XLSX, XLS ou ODS. Le fichier est lu dans votre navigateur.</span>
+    </label>
+    <input class="fr-upload" type="file" id="fileInput" accept=".csv,.txt,.tsv,.xlsx,.xlsm,.xls,.ods">
+  </div>
+  <div class="row" id="fileOptions" style="display:none">
+    <div class="fr-select-group" id="grpDelimiter">
+      <label class="fr-label" for="optDelimiter">Séparateur (CSV)</label>
+      <select class="fr-select" id="optDelimiter">
+        <option value="">Automatique</option>
+        <option value=";">Point-virgule ( ; )</option>
+        <option value=",">Virgule ( , )</option>
+        <option value="&#9;">Tabulation</option>
+        <option value="|">Barre verticale ( | )</option>
+      </select>
+    </div>
+    <div class="fr-select-group" id="grpEncoding">
+      <label class="fr-label" for="optEncoding">Encodage (CSV)</label>
+      <select class="fr-select" id="optEncoding">
+        <option value="">Automatique</option>
+        <option value="utf-8">UTF-8</option>
+        <option value="windows-1252">Windows-1252 (Excel français)</option>
+        <option value="iso-8859-15">ISO-8859-15</option>
+      </select>
+    </div>
+    <div class="fr-select-group" id="grpSheet" style="display:none">
+      <label class="fr-label" for="optSheet">Feuille (XLSX)</label>
+      <select class="fr-select" id="optSheet"></select>
+    </div>
+    <div class="fr-input-group">
+      <label class="fr-label" for="optHeaderRow">Ligne d'en-tête</label>
+      <input class="fr-input" type="number" min="1" value="1" id="optHeaderRow">
+    </div>
+  </div>
+  <div class="hint" id="fileInfo"></div>
+  <details class="preview-box" id="previewBox" style="display:none">
+    <summary>Aperçu des premières lignes</summary>
+    <div id="previewTable"></div>
+  </details>
+  <div class="hint">Dans un XLSX, une colonne de codes saisie comme un nombre perd ses zéros initiaux (« 02901 » devient 2901). Formatez-la en texte dans le fichier avant l'import.</div>
+</div>
+
+<div class="widget-section" id="secTarget">
+  <h2>2. Table cible Grist</h2>
+  <div class="fr-select-group">
+    <label class="fr-label" for="targetTable">Table cible</label>
+    <select class="fr-select" id="targetTable"></select>
+  </div>
+</div>
+
+<div class="widget-section" id="secColumns" style="display:none">
+  <h2>3. Colonnes à importer</h2>
+  <div class="cols-list" id="colsList"></div>
+  <p id="counter">0 sélectionnée(s)</p>
+  <div class="toolbar">
+    <button class="fr-btn fr-btn--secondary fr-btn--sm" id="btnCheckAll" type="button">Tout cocher</button>
+    <button class="fr-btn fr-btn--secondary fr-btn--sm" id="btnCheckNone" type="button">Tout décocher</button>
+    <button class="fr-btn fr-btn--secondary fr-btn--sm" id="btnCheckMatching" type="button">Cocher celles qui portent le nom d'une colonne de la table</button>
+  </div>
+</div>
+
+<div class="widget-section" id="secMapping" style="display:none">
+  <h2>4. Appairage avec les colonnes de la table</h2>
+  <div class="hint">Associez chaque colonne du fichier à une colonne de la table (seules les colonnes de données sont proposées, pas les colonnes à formule). Les nombres, booléens et dates sont convertis selon le type de la colonne cible.</div>
+  <div class="hint">Colonne cible de type Référence / Référence multiple : choisissez la colonne de la table liée où chercher la valeur du fichier. Sans correspondance, la référence reste vide et un avertissement s'affiche.</div>
+  <div id="mapList" style="margin-top:0.75rem"></div>
+</div>
+
+<div class="widget-section" id="secFilters" style="display:none">
+  <h2>5. Filtres sur le fichier (optionnels, max 3)</h2>
+  <div class="hint">Seules les lignes du fichier qui respectent tous les filtres sont importées. Comparaison sans tenir compte de la casse ni des accents.</div>
+  <div id="filtersList" style="margin-top:0.5rem"></div>
+  <button class="fr-btn fr-btn--secondary fr-btn--sm" id="btnAddFilter" type="button">+ Ajouter un filtre</button>
+  <div class="hint" id="filterCount"></div>
+</div>
+
+<div class="widget-section" id="secUpsert" style="display:none">
+  <h2>6. Mise à jour et lignes disparues</h2>
+  <div class="fr-checkbox-group">
+    <input type="checkbox" id="upsertEnabled" checked>
+    <label class="fr-label" for="upsertEnabled">Mise à jour incrémentale (sinon, toutes les lignes du fichier sont ajoutées sans vérifier les doublons)</label>
+  </div>
+  <div class="hint">Cochez « clé » sur les colonnes de l'étape 4 qui identifient une ligne de façon unique (ex. l'UAI). Une ligne dont la clé existe déjà est mise à jour si une valeur a changé ; une clé nouvelle est ajoutée. Les doublons de clé dans le fichier sont ignorés (la dernière occurrence est retenue).</div>
+  <div class="fr-select-group" style="margin-top:0.75rem">
+    <label class="fr-label" for="statusColumn">Colonne de statut (« Obsolète » / « Actif », ou booléen)</label>
+    <select class="fr-select" id="statusColumn"><option value="">— aucune —</option></select>
+  </div>
+  <div class="fr-checkbox-group">
+    <input type="checkbox" id="markObsolete">
+    <label class="fr-label" for="markObsolete">Marquer comme obsolètes les lignes de la table absentes du fichier (aucune ligne n'est supprimée)</label>
+  </div>
+  <div id="obsoleteOptions" style="display:none">
+    <div class="hint">Périmètre : cochez « périmètre » sur une ou plusieurs colonnes de l'étape 4 (ex. région, type d'établissement). Seules les lignes de la table dont ces valeurs apparaissent dans le fichier peuvent être marquées. Sans colonne de périmètre, toute la table est concernée : déconseillé.</div>
+    <div class="fr-input-group" style="margin-top:0.75rem">
+      <label class="fr-label" for="thresholdPct">
+        Seuil de sécurité (%)
+        <span class="fr-hint-text">Si plus de ce pourcentage des lignes du périmètre devaient être marquées, une confirmation explicite est exigée (fichier tronqué, mauvais fichier…).</span>
+      </label>
+      <input class="fr-input" type="number" min="0" max="100" value="30" id="thresholdPct">
+    </div>
+  </div>
+</div>
+
+<div class="widget-section" id="secImport" style="display:none">
+  <h2>7. Analyse et import</h2>
+  <div class="hint">L'analyse ne modifie rien : elle affiche ce qui sera écrit. L'écriture n'a lieu qu'après votre confirmation.</div>
+  <div class="toolbar">
+    <button class="fr-btn" id="btnAnalyze" type="button">Analyser</button>
+  </div>
+  <div id="plan"></div>
+  <div id="status"></div>
+</div>
+
+<p class="build-tag">build 2026-12-08-1 (import fichier)</p>
+
+<script src="import-fichier.js"></script>
+</body>
+</html>

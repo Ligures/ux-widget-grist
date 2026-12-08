@@ -226,6 +226,31 @@ Widget personnalisé Grist séparé, pour les administrateurs : il calcule les d
 - **Méthode exacte** : la distance routière n'est jamais inférieure à la distance à vol d'oiseau. Les candidates sont essayées par distance à vol d'oiseau croissante, et le calcul s'arrête dès que la N-ième meilleure distance routière est inférieure à la distance à vol d'oiseau de la suivante. Un estuaire ou une rade fait simplement essayer plus de candidates.
 - **Économie d'appels** : une paire déjà dans la table n'est jamais redemandée ; une paire connue dans l'autre sens est recopiée (`retour`). Relancer ne calcule que ce qui manque. Écritures par lots de 25 lignes : un arrêt ou une erreur ne perd rien.
 - **Volume** (0.9.6.9) : réglage **Lignes conservées par école** (5 par défaut) : seules les distances les plus courtes sont enregistrées, plus une par collège ; les autres trajets calculés ne servent qu'en mémoire. Une école qui a déjà ses lignes est passée à la relance. Le bouton **Nettoyer la table** supprime les lignes en trop d'un calcul précédent (les plus longues), sans appel au service.
+
+### Import data.gouv.fr (`outils/import-datagouv.html`)
+
+Widget personnalisé Grist séparé, pour les administrateurs : il importe dans une table Grist des lignes d'une ressource tabulaire de data.gouv.fr (API tabulaire `tabular-api.data.gouv.fr`), avec filtres, choix des colonnes et mise à jour incrémentale.
+
+- **Installation** : ajouter une vue « Widget personnalisé », adresse `https://ligures.github.io/ux-widget-grist/outils/import-datagouv.html`, accès **complet**. Chaque insertion du widget a sa propre configuration (ne pas dupliquer une vue existante pour en créer une nouvelle).
+- **Source** : URL du jeu de données, de la ressource, ou identifiant de ressource. Jusqu'à 3 filtres (égal à, contient, ne contient pas, dans la liste, différent de, est renseigné), choix libre des colonnes à importer.
+- **Table cible** : choisie dans le widget (aucun nom de table n'est imposé), avec une colonne cible par colonne source. Les colonnes de formule ne sont pas proposées : une colonne vide créée dans Grist doit d'abord être convertie en colonne de données.
+- **Colonnes de type Référence ou Référence multiple** : le widget propose de choisir la colonne de la table liée qui sert à retrouver la ligne correspondante. Une valeur sans correspondance laisse la référence vide et un avertissement s'affiche après l'import.
+- **Mise à jour incrémentale (upsert)** : les colonnes cochées « clé » identifient une ligne. Une ligne dont la clé existe déjà est mise à jour, une clé nouvelle est ajoutée. Une ligne présente dans la table mais absente de l'import, dans le périmètre des filtres, est marquée obsolète (colonne de statut au choix, booléenne ou texte) et jamais supprimée. Sans filtre associable à une colonne cible, le marquage obsolète est ignoré par sécurité.
+- **Configurations nommées** : la configuration complète peut être enregistrée, rechargée ou supprimée dans une table au choix, qui contient les colonnes `Nom`, `Config` et `MiseAJour` (le widget propose de les ajouter si elles manquent).
+- **Limites** : 20 000 lignes par import, pages de 200 lignes.
+
+### Import de fichier CSV / XLSX (`outils/import-fichier.html`)
+
+Widget personnalisé Grist séparé, pour les administrateurs : il importe dans une table Grist un fichier CSV, TXT, XLSX, XLS ou ODS. Le fichier est lu dans le navigateur et n'est envoyé nulle part. Même logique d'écriture que l'import data.gouv.fr.
+
+- **Installation** : ajouter une vue « Widget personnalisé », adresse `https://ligures.github.io/ux-widget-grist/outils/import-fichier.html`, accès **complet**.
+- **Lecture** : séparateur et encodage du CSV automatiques ou au choix (dont Windows-1252 pour un CSV d'Excel en français), feuille et ligne d'en-tête au choix. Dans un XLSX, une colonne de codes saisie comme un nombre perd ses zéros initiaux : la formater en texte dans le fichier.
+- **Table cible, colonnes, références** : comme pour l'import data.gouv.fr. Jusqu'à 3 filtres, appliqués aux lignes du fichier.
+- **Mise à jour incrémentale et lignes disparues** : colonnes « clé » ; le marquage obsolète des lignes absentes du fichier est limité aux colonnes cochées « périmètre » et ne supprime jamais de ligne. Au-delà d'un seuil (30 % des lignes du périmètre par défaut), une confirmation explicite est exigée.
+- **Analyse avant écriture** : le bouton **Analyser** affiche ce qui sera ajouté, mis à jour et marqué obsolète, sans rien écrire ; l'écriture n'a lieu qu'après **Écrire dans Grist**.
+- **Configurations nommées** : comme pour l'import data.gouv.fr (même table possible). Le fichier n'est pas enregistré.
+- **Bibliothèques** : PapaParse 5.4.1 (CSV), chargée depuis jsDelivr, et SheetJS 0.20.3 (XLSX, XLS, ODS), servie depuis le dépôt (`outils/lib/`, licence Apache 2.0). Les versions de SheetJS qui corrigent les failles CVE-2023-30533 et CVE-2024-22363 ne sont publiées que sur cdn.sheetjs.com, ni sur npm ni sur jsDelivr.
+
 ---
 
 ## Sécurité et confidentialité
@@ -235,6 +260,7 @@ Widget personnalisé Grist séparé, pour les administrateurs : il calcule les d
 - **HTML des étiquettes de carte** : nettoyé par DOMPurify. La mise en forme est conservée ; scripts et gestionnaires d'événements sont retirés.
 - **Politique de sécurité (CSP)** : la page n'accepte que ses propres scripts (`ux-widget.js`, `ux-carte.js`, `ux-config.js`) et ceux de Grist et de jsDelivr ; tout script en ligne, ou injecté dans une valeur, est refusé par le navigateur. Les connexions sont limitées au site du widget, à jsDelivr, aux services géographiques publics (geo.api.gouv.fr, data.geopf.fr). Le widget n'appelle pas l'API REST de Grist : il passe par l'API des widgets, quelle que soit l'instance. `unsafe-eval` reste autorisé pour Plotly (graphiques avancés).
 - **Bibliothèques externes** : versions figées, vérifiées par empreinte d'intégrité (SRI). Un fichier altéré sur le CDN est refusé.
+- **Outils d'import** (`outils/import-datagouv.html`, `outils/import-fichier.html`) : même protection. Leur script est dans un fichier séparé (`import-datagouv.js`, `import-fichier.js`) et leur CSP refuse tout script en ligne. DSFR et PapaParse sont vérifiés par empreinte (SRI), SheetJS est servi depuis le dépôt. Connexions limitées au site du widget, plus `tabular-api.data.gouv.fr` pour l'import data.gouv.fr ; l'import de fichier ne se connecte à aucun service. `unsafe-eval` reste autorisé, car l'API des widgets Grist (`grist-plugin-api.js`) en a besoin. Ce fichier, que Grist ne publie pas en version figée, n'a pas d'empreinte, comme dans `index.html`.
 - **Liens du menu** : seules les adresses `https://` sont acceptées.
 - **Export des cartes** : le fichier HTML exporté contient les points, étiquettes, infobulles et zones visibles par la personne au moment de l'export. Une fois enregistré ou envoyé, il échappe aux règles d'accès de Grist. Il charge Leaflet depuis jsDelivr (empreinte SRI). Fond de carte : quand la carte utilise OpenStreetMap, l'export prend le **Plan IGN** de la Géoplateforme (`data.geopf.fr/wmts`, couche `GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2`), car les serveurs d'OpenStreetMap refusent les fichiers ouverts depuis le poste (« Access blocked ») ; un autre fond réglé dans la carte Grist est repris tel quel. L'option « Export réservé aux administrateurs » masque le bouton aux autres utilisateurs.
 - **Données envoyées à des services tiers (cartes)** : aucune valeur des tables (noms, effectifs, IPS, étiquettes…) ne quitte le navigateur. Seuls des codes géographiques, et parfois une position, partent vers des services publics :
