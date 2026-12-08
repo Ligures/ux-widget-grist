@@ -1,4 +1,8 @@
 // Script du widget import-datagouv.html (fichier séparé : la CSP de la page refuse tout script en ligne).
+// Numéro de build : date de la livraison et numéro d'ordre dans la journée (AAAA-MM-JJ-N).
+// À changer à chaque modification de ce fichier ou de import-datagouv.html ; affiché en bas du widget.
+const BUILD = '2026-12-08-2';
+document.getElementById('buildTag').textContent = `build ${BUILD} (intégré aux outils de UX widget grist)`;
 const TABULAR_API = 'https://tabular-api.data.gouv.fr/api';
 const MAX_FILTERS = 3;
 const OPERATORS = [

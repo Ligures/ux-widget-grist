@@ -1,4 +1,8 @@
 // Script du widget import-fichier.html (fichier séparé : la CSP de la page refuse tout script en ligne).
+// Numéro de build : date de la livraison et numéro d'ordre dans la journée (AAAA-MM-JJ-N).
+// À changer à chaque modification de ce fichier ou de import-fichier.html ; affiché en bas du widget.
+const BUILD = '2026-12-08-2';
+document.getElementById('buildTag').textContent = `build ${BUILD} (import fichier)`;
 // ==== CORE:START (fonctions pures, sans DOM ni API Grist : testées hors navigateur) ====
 const MAX_FILTERS = 3;
 const OPERATORS = [
