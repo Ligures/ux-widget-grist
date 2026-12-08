@@ -34,7 +34,7 @@ Les versions antérieures à 0.5.0 ont été développées avant la mise en dép
 
 ### Développeurs
 - *Nouveau* — `outils/import-datagouv.html` : widget autonome (aucune dépendance à `ux-widget.js`, `ux-widget.css` ni `index.html`), habillage DSFR via jsDelivr, API tabulaire `tabular-api.data.gouv.fr` (pages de 200 lignes), écriture par `applyUserActions` (`BulkAddRecord`, `BulkUpdateRecord`) par lots de 500, schéma des tables lu dans `_grist_Tables` et `_grist_Tables_column`. Configuration dans les options de la vue (`grist.setOption`) et, au choix, dans une table de configurations.
-- *Nouveau* — `outils/import-fichier.html` : widget autonome, même logique d'écriture que l'import data.gouv.fr. Lecture des fichiers par PapaParse 5.4.1 (CSV) et SheetJS 0.18.5 (XLSX, XLS, ODS), chargés via jsDelivr. Les configurations enregistrées portent un champ `widget` pour distinguer les deux outils dans une même table de stockage.
+- *Nouveau* — `outils/import-fichier.html` : widget autonome, même logique d'écriture que l'import data.gouv.fr. Lecture des fichiers par PapaParse 5.4.1 (CSV) et SheetJS 0.20.3 (XLSX, XLS, ODS). PapaParse vient de jsDelivr ; SheetJS est servi depuis le dépôt (`outils/lib/`), car ses versions corrigées (CVE-2023-30533, CVE-2024-22363) ne sont publiées que sur cdn.sheetjs.com. Les configurations enregistrées portent un champ `widget` pour distinguer les deux outils dans une même table de stockage.
 
 ## [0.9.7.5] — Réglages des encadrés lisibles — 2026-11-28
 

@@ -249,7 +249,7 @@ Widget personnalisé Grist séparé, pour les administrateurs : il importe dans 
 - **Mise à jour incrémentale et lignes disparues** : colonnes « clé » ; le marquage obsolète des lignes absentes du fichier est limité aux colonnes cochées « périmètre » et ne supprime jamais de ligne. Au-delà d'un seuil (30 % des lignes du périmètre par défaut), une confirmation explicite est exigée.
 - **Analyse avant écriture** : le bouton **Analyser** affiche ce qui sera ajouté, mis à jour et marqué obsolète, sans rien écrire ; l'écriture n'a lieu qu'après **Écrire dans Grist**.
 - **Configurations nommées** : comme pour l'import data.gouv.fr (même table possible). Le fichier n'est pas enregistré.
-- **Bibliothèques** : PapaParse 5.4.1 (CSV) et SheetJS 0.18.5 (XLSX, XLS, ODS), chargées depuis jsDelivr.
+- **Bibliothèques** : PapaParse 5.4.1 (CSV), chargée depuis jsDelivr, et SheetJS 0.20.3 (XLSX, XLS, ODS), servie depuis le dépôt (`outils/lib/`, licence Apache 2.0). Les versions de SheetJS qui corrigent les failles CVE-2023-30533 et CVE-2024-22363 ne sont publiées que sur cdn.sheetjs.com, ni sur npm ni sur jsDelivr.
 
 ---
 

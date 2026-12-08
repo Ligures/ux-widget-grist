@@ -20,7 +20,7 @@
   différente). Les configurations enregistrées contiennent un champ « widget »
   pour ne pas être confondues entre les deux widgets.
 
-  Bibliothèques (jsDelivr) : PapaParse (CSV), SheetJS (XLSX). Habillage : DSFR.
+  Bibliothèques : PapaParse (CSV, jsDelivr), SheetJS 0.20.3 (XLSX, servi depuis lib/). Habillage : DSFR.
 
   Installation : vue « Widget personnalisé », accès complet, adresse
   https://ligures.github.io/ux-widget-grist/outils/import-fichier.html
@@ -29,7 +29,9 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@gouvfr/dsfr@1.14.4/dist/utility/utility.min.css">
 <script src="https://docs.getgrist.com/grist-plugin-api.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<!-- SheetJS 0.20.3 (cdn.sheetjs.com, corrige CVE-2023-30533 et CVE-2024-22363), servi depuis le dépôt :
+     les versions corrigées ne sont plus publiées sur npm ni jsDelivr. -->
+<script src="lib/xlsx-0.20.3.full.min.js"></script>
 <style>
   :root { color-scheme: light; }
   html, body {
