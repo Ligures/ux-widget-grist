@@ -25,6 +25,13 @@ function looseKeyOf(v) {
   return k;
 }
 
+// Valeur actuelle d'une colonne Référence, sous la forme attendue en écriture
+// (une Référence multiple est relue [id, ...] mais s'écrit ['L', id, ...]).
+function currentRefValue(v) {
+  if (Array.isArray(v)) return v[0] === 'L' ? v : ['L', ...v];
+  return v == null ? 0 : v;
+}
+
 function fold(s) {
   return keyOf(s).normalize('NFD').replace(/[̀-ͯ]/g, '');
 }
@@ -259,7 +266,9 @@ function buildPlan(o) {
   prepared.forEach((fields, key) => {
     const idx = keyToIdx.get(key);
     if (idx === undefined) { plan.adds.push(fields); return; }
-    (unresolvedOf.get(fields) || []).forEach(c => { delete fields[c]; plan.keptRefs = (plan.keptRefs || 0) + 1; });
+    // Référence non trouvée : on réécrit la valeur actuelle de la ligne (plutôt que de
+    // retirer la colonne, car un lot de mises à jour prend ses colonnes sur sa première ligne).
+    (unresolvedOf.get(fields) || []).forEach(c => { fields[c] = currentRefValue((existing[c] || [])[idx]); });
     const changed = Object.keys(fields).some(c => !sameValue(fields[c], (existing[c] || [])[idx]));
     if (changed) plan.updates.push({id: ids[idx], fields}); else plan.unchanged++;
   });
