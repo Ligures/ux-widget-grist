@@ -245,7 +245,7 @@ Widget personnalisé Grist séparé, pour les administrateurs : il importe dans 
 
 - **Installation** : ajouter une vue « Widget personnalisé », adresse `https://ligures.github.io/ux-widget-grist/outils/import-fichier.html`, accès **complet**.
 - **Lecture** : séparateur et encodage du CSV automatiques ou au choix (dont Windows-1252 pour un CSV d'Excel en français), feuille et ligne d'en-tête au choix. Dans un XLSX, une colonne de codes saisie comme un nombre perd ses zéros initiaux : la formater en texte dans le fichier.
-- **Table cible, colonnes, références** : comme pour l'import data.gouv.fr. Jusqu'à 3 filtres, appliqués aux lignes du fichier.
+- **Table cible, colonnes, références** : comme pour l'import data.gouv.fr. Jusqu'à 3 filtres, appliqués aux lignes du fichier. Pour une référence, un code numérique est aussi retrouvé sans ses zéros initiaux (« 029 » = « 29 »), et une valeur non trouvée ne vide jamais la référence d'une ligne existante : elle est seulement signalée, avec des exemples.
 - **Mise à jour incrémentale et lignes disparues** : colonnes « clé » ; le marquage obsolète des lignes absentes du fichier est limité aux colonnes cochées « périmètre » et ne supprime jamais de ligne. Au-delà d'un seuil (30 % des lignes du périmètre par défaut), une confirmation explicite est exigée.
 - **Analyse avant écriture** : le bouton **Analyser** affiche ce qui sera ajouté, mis à jour et marqué obsolète, sans rien écrire ; l'écriture n'a lieu qu'après **Écrire dans Grist**.
 - **Configurations nommées** : comme pour l'import data.gouv.fr (même table possible). Le fichier n'est pas enregistré.

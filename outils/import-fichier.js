@@ -16,6 +16,15 @@ function keyOf(v) {
   return String(v == null ? '' : v).trim().replace(/\s+/g, ' ').toLowerCase();
 }
 
+// Clé « souple » pour retrouver une référence quand la forme exacte diffère :
+// un code purement numérique est comparé sans ses zéros initiaux ni décimales nulles
+// ("02" = "2" = 2 = "2.0"). Utilisée seulement si la comparaison exacte échoue.
+function looseKeyOf(v) {
+  const k = keyOf(v).replace(/\s+/g, '').replace(',', '.');
+  if (/^[+-]?\d+(\.\d+)?$/.test(k)) return String(Number(k));
+  return k;
+}
+
 function fold(s) {
   return keyOf(s).normalize('NFD').replace(/[̀-ͯ]/g, '');
 }
@@ -190,14 +199,21 @@ function buildPlan(o) {
     markObsolete: false, overThreshold: false, invalid,
   };
 
+  // Colonnes Référence dont la valeur n'a pas été trouvée, par objet « fields » :
+  // vides pour un ajout, mais conservées telles quelles pour une mise à jour.
+  const unresolvedOf = new WeakMap();
   const fieldsOf = (row) => {
     const f = {};
+    const bad = [];
     pairs.forEach(p => {
       const raw = row[p.srcCol];
       const r = resolvers[p.targetId];
-      f[p.targetId] = r ? r.resolve(raw)
+      let v = r ? r.resolve(raw)
         : convertValue(raw, colTypeById[p.targetId], () => { invalid[p.targetId] = (invalid[p.targetId] || 0) + 1; });
+      if (v && typeof v === 'object' && !Array.isArray(v) && v.unresolved) { bad.push(p.targetId); v = v.value; }
+      f[p.targetId] = v;
     });
+    if (bad.length) unresolvedOf.set(f, bad);
     if (upsertEnabled && statusColumn) f[statusColumn] = statusValueFor(false, colTypeById[statusColumn]);
     return f;
   };
@@ -243,6 +259,7 @@ function buildPlan(o) {
   prepared.forEach((fields, key) => {
     const idx = keyToIdx.get(key);
     if (idx === undefined) { plan.adds.push(fields); return; }
+    (unresolvedOf.get(fields) || []).forEach(c => { delete fields[c]; plan.keptRefs = (plan.keptRefs || 0) + 1; });
     const changed = Object.keys(fields).some(c => !sameValue(fields[c], (existing[c] || [])[idx]));
     if (changed) plan.updates.push({id: ids[idx], fields}); else plan.unchanged++;
   });
@@ -1039,26 +1056,43 @@ async function buildRefResolvers(pairs) {
       const ids = data.id || [];
       const values = matchCol ? (data[matchCol] || []) : ids;
       const byKey = new Map();
+      const byLoose = new Map(); // clé souple -> id, ou null si plusieurs lignes la partagent
       const rev = new Map();
-      for (let i = 0; i < ids.length; i++) { byKey.set(keyOf(values[i]), ids[i]); rev.set(ids[i], values[i]); }
-      cache[cacheKey] = {byKey, rev};
+      for (let i = 0; i < ids.length; i++) {
+        byKey.set(keyOf(values[i]), ids[i]);
+        const lk = looseKeyOf(values[i]);
+        byLoose.set(lk, byLoose.has(lk) && byLoose.get(lk) !== ids[i] ? null : ids[i]);
+        rev.set(ids[i], values[i]);
+      }
+      const samples = [...new Set(values.filter(v => v != null && v !== '').map(String))].slice(0, 5);
+      cache[cacheKey] = {byKey, byLoose, rev, samples};
     }
-    const {byKey, rev} = cache[cacheKey];
-    const resolver = {isList: ref.isList, unresolved: 0};
+    const {byKey, byLoose, rev, samples} = cache[cacheKey];
+    const resolver = {isList: ref.isList, unresolved: 0, missing: new Set(), table: ref.table, matchCol: matchCol || 'id', targetSamples: samples};
+    const find = (v) => {
+      const id = byKey.get(keyOf(v));
+      if (id !== undefined) return id;
+      const loose = byLoose.get(looseKeyOf(v));
+      return loose == null ? undefined : loose;
+    };
+    const miss = (v) => { resolver.unresolved++; if (resolver.missing.size < 5) resolver.missing.add(String(v)); };
+    // Renvoie la valeur à écrire ; une valeur non trouvée est signalée par
+    // {value, unresolved: true} pour que la mise à jour conserve la valeur actuelle.
     resolver.resolve = (raw) => {
       if (raw == null || raw === '') return ref.isList ? ['L'] : 0;
-      const whole = byKey.get(keyOf(raw));
+      const whole = find(raw);
       if (whole !== undefined) return ref.isList ? ['L', whole] : whole;
       if (ref.isList) {
         const out = [];
+        let bad = false;
         String(raw).split(/[;,|]/).map(s => s.trim()).filter(Boolean).forEach(part => {
-          const id = byKey.get(keyOf(part));
-          if (id === undefined) resolver.unresolved++; else out.push(id);
+          const id = find(part);
+          if (id === undefined) { miss(part); bad = true; } else out.push(id);
         });
-        return ['L', ...out];
+        return bad ? {value: ['L', ...out], unresolved: true} : ['L', ...out];
       }
-      resolver.unresolved++;
-      return 0;
+      miss(raw);
+      return {value: 0, unresolved: true};
     };
     resolver.label = (v) => {
       if (Array.isArray(v)) return v.filter(x => x !== 'L').map(id => rev.has(id) ? rev.get(id) : id).join(', ');
@@ -1070,8 +1104,9 @@ async function buildRefResolvers(pairs) {
 }
 
 function unresolvedReport(resolvers) {
-  const parts = Object.entries(resolvers).filter(([, r]) => r.unresolved > 0).map(([t, r]) => `${t} (${r.unresolved})`);
-  return parts;
+  return Object.entries(resolvers).filter(([, r]) => r.unresolved > 0).map(([t, r]) =>
+    `${t} (${r.unresolved}) : valeurs du fichier ${[...r.missing].map(v => `« ${v} »`).join(', ')}` +
+    ` ; valeurs de ${r.table}.${r.matchCol} ${r.targetSamples.map(v => `« ${v} »`).join(', ') || '(colonne vide)'}`);
 }
 
 // --- Étape 7 : analyse (aucune écriture) ---
@@ -1130,7 +1165,7 @@ function renderPlan(plan) {
     if (plan.existingNoKey) li.push(`<li>${plan.existingNoKey} ligne(s) de la table sans valeur de clé : jamais modifiée(s)</li>`);
   }
   const warns = [];
-  if (plan.unresolved && plan.unresolved.length) warns.push(`Référence(s) non trouvée(s), laissée(s) vide(s) : ${plan.unresolved.join(', ')}.`);
+  if (plan.unresolved && plan.unresolved.length) warns.push(`Référence(s) non trouvée(s) — vide(s) pour les lignes ajoutées, valeur actuelle conservée pour les lignes mises à jour :\n${plan.unresolved.join('\n')}`);
   const inv = Object.entries(plan.invalid);
   if (inv.length) warns.push(`Valeur(s) non convertible(s), laissée(s) vide(s) : ${inv.map(([c, n]) => `${c} (${n})`).join(', ')}.`);
   if (plan.markObsolete && plan.scopeIsWholeTable) warns.push('Aucune colonne « périmètre » cochée : toute la table est concernée par le marquage obsolète.');
