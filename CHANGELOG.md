@@ -26,6 +26,16 @@ Les versions antérieures à 0.5.0 ont été développées avant la mise en dép
 
 ---
 
+## [0.9.7.6] — Import data.gouv.fr, import de fichier CSV / XLSX — 2026-12-07 → 2026-12-08
+
+### Administrateurs
+- *Nouveau* — **Import data.gouv.fr** (`outils/import-datagouv.html`, widget personnalisé à accès complet) : importe dans une table Grist des lignes d'une ressource tabulaire de data.gouv.fr, avec filtres, choix des colonnes, résolution des colonnes de référence, mise à jour incrémentale (ajout, mise à jour, marquage obsolète) et configurations nommées enregistrées dans une table. Voir le guide administrateur.
+- *Nouveau* — **Import de fichier CSV / XLSX** (`outils/import-fichier.html`, widget personnalisé à accès complet) : importe dans une table Grist un fichier CSV, XLSX, XLS ou ODS lu dans le navigateur, avec appairage des colonnes, filtres, résolution des colonnes de référence, mise à jour incrémentale et marquage obsolète limité à un périmètre (jamais de suppression). Une analyse sans écriture précède l'import ; au-delà d'un seuil de lignes à marquer obsolètes (30 % par défaut), une confirmation est exigée. Configurations nommées comme pour l'import data.gouv.fr. Voir le guide administrateur.
+
+### Développeurs
+- *Nouveau* — `outils/import-datagouv.html` : widget autonome (aucune dépendance à `ux-widget.js`, `ux-widget.css` ni `index.html`), habillage DSFR via jsDelivr, API tabulaire `tabular-api.data.gouv.fr` (pages de 200 lignes), écriture par `applyUserActions` (`BulkAddRecord`, `BulkUpdateRecord`) par lots de 500, schéma des tables lu dans `_grist_Tables` et `_grist_Tables_column`. Configuration dans les options de la vue (`grist.setOption`) et, au choix, dans une table de configurations.
+- *Nouveau* — `outils/import-fichier.html` : widget autonome, même logique d'écriture que l'import data.gouv.fr. Lecture des fichiers par PapaParse 5.4.1 (CSV) et SheetJS 0.18.5 (XLSX, XLS, ODS), chargés via jsDelivr. Les configurations enregistrées portent un champ `widget` pour distinguer les deux outils dans une même table de stockage.
+
 ## [0.9.7.5] — Réglages des encadrés lisibles — 2026-11-28
 
 ### Administrateurs

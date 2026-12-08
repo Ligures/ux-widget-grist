@@ -24,6 +24,8 @@ Ce guide s'adresse aux **administrateurs**, qui composent les pages. Il n'est af
    - [Apparence](#apparence)
    - [Enregistrer](#enregistrer)
    - [Distancier routier](#distancier-routier)
+   - [Import data.gouv.fr](#import-datagouvfr)
+   - [Import de fichier (CSV / XLSX)](#import-de-fichier-csv--xlsx)
 2. [Questions fréquentes](#2-questions-fréquentes)
 
 ---
@@ -295,6 +297,30 @@ Formules à placer dans `REF_ETAB` :
   return d.Km if d else None
   ```
   (même formule avec `d.Minutes` pour la durée).
+
+### Import data.gouv.fr
+
+Outil séparé, à installer dans une page d'administration : vue **Widget personnalisé**, adresse `https://ligures.github.io/ux-widget-grist/outils/import-datagouv.html`, accès **complet** (à accorder pour chaque insertion du widget).
+
+1. Coller l'adresse de la ressource data.gouv.fr (ou son identifiant), puis **Charger les colonnes**.
+2. Ajouter au besoin des filtres. Pour une valeur exacte, ne pas mettre de guillemets. Pour exclure les variantes d'une fonction (par exemple les vice-présidents), utiliser « dans la liste » avec le libellé complet.
+3. Cocher les colonnes à importer, choisir la table cible et associer chaque colonne source à une colonne de la table. Les colonnes cibles doivent être des colonnes de données (pas de formule).
+4. Pour une mise à jour incrémentale, cocher « clé » sur les colonnes qui identifient une ligne et choisir la colonne de statut (par exemple `Obsolete`). Ne pas modifier à la main les colonnes clés dans la table : la ligne ne serait plus reconnue au prochain import.
+5. Cliquer sur **Importer dans Grist**. Le message final indique les lignes ajoutées, mises à jour et marquées obsolètes, et signale les références sans correspondance.
+
+Pour réutiliser une configuration, choisir une table de stockage dans « Configuration enregistrée » (colonnes `Nom`, `Config`, `MiseAJour`), puis **Enregistrer** et **Charger**.
+
+### Import de fichier (CSV / XLSX)
+
+Outil séparé, à installer dans une page d'administration : vue **Widget personnalisé**, adresse `https://ligures.github.io/ux-widget-grist/outils/import-fichier.html`, accès **complet** (à accorder pour chaque insertion du widget). Le fichier est lu dans le navigateur : il n'est envoyé nulle part.
+
+1. Choisir le fichier (CSV, TXT, XLSX, XLS ou ODS). Pour un CSV, régler au besoin le séparateur et l'encodage (Windows-1252 pour un CSV enregistré par Excel en français) ; pour un classeur, la feuille. Indiquer la ligne d'en-tête si elle n'est pas la première. Dans un XLSX, une colonne de codes saisie comme un nombre perd ses zéros initiaux (« 02901 » devient 2901) : la formater en texte dans le fichier avant l'import.
+2. Choisir la table cible, cocher les colonnes à importer, puis associer chaque colonne du fichier à une colonne de la table. Les colonnes cibles doivent être des colonnes de données (pas de formule). Pour une colonne de type Référence, choisir la colonne de la table liée où chercher la valeur.
+3. Ajouter au besoin des filtres (3 au plus) : seules les lignes du fichier qui les respectent sont importées.
+4. Pour une mise à jour incrémentale, cocher « clé » sur les colonnes qui identifient une ligne (par exemple l'UAI) et choisir la colonne de statut. Pour marquer obsolètes les lignes absentes du fichier, cocher l'option et « périmètre » sur une ou plusieurs colonnes (par exemple la région) : seules les lignes de la table de ce périmètre peuvent être marquées. Aucune ligne n'est supprimée.
+5. Cliquer sur **Analyser** : rien n'est encore écrit, l'outil affiche les lignes à ajouter, à mettre à jour et à marquer obsolètes. Cliquer ensuite sur **Écrire dans Grist**. Si le marquage obsolète dépasse le seuil (30 % du périmètre par défaut), il faut d'abord cocher « Je confirme ce marquage obsolète » : c'est souvent le signe d'un fichier tronqué ou du mauvais fichier.
+
+Les configurations se gardent comme pour l'import data.gouv.fr (même table de stockage possible, chaque configuration indique l'outil qui l'a créée). Le fichier lui-même n'est pas enregistré : il faut le choisir à nouveau après le chargement d'une configuration.
 
 ---
 
