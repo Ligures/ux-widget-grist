@@ -1,4 +1,4 @@
-/* UX widget grist — cartes (version 0.9.7.7). Développeur : Ligures. Licence MIT (voir LICENSE).
+/* UX widget grist — cartes (version 0.9.7.8). Développeur : Ligures. Licence MIT (voir LICENSE).
    Chargé à la demande par ux-widget.js (loadPart("carte")) quand la page contient une carte, ou à l'ouverture de la
    configuration. Partage l'espace global de ux-widget.js (objet S, esc, textOf…), qui doit être chargé avant.
    Contenu : conversions de coordonnées et codes communes ; contours (geo.api.gouv.fr, IRIS de l'IGN, fichiers
@@ -1146,8 +1146,12 @@ async function renderMap(info, rows, body, jobs, selId, b = {}) {
         const m = L.circleMarker([p.lat, p.lng], { ...style(p.id === selId, p.fill, p.ring), renderer: rdr }).addTo(map);
         // Leaflet interprète les étiquettes comme du HTML : HTML nettoyé (popup au clic, comme la carte native), sinon texte échappé
         const qx = p.qpv ? `<div class="qpvinfo">${esc(qpvText(p.qpv))}</div>` : ""; // (l'IRIS est indiqué au survol de la zone)
+        // contenu préparé à la première ouverture seulement (0.9.7.8) : le HTML de chaque point n'est plus nettoyé
+        // (DOMPurify) à l'affichage de la carte, mais quand sa fenêtre ou son infobulle s'ouvre, puis gardé
+        let tipHtml = null;
+        const lazy = (f) => () => (tipHtml ??= f());
         if (p.name && looksHtml(p.name) && !b.mapLabelsOn) {
-          m.bindPopup(safeHtml(p.name) + qx, { maxWidth: 420 });
+          m.bindPopup(lazy(() => safeHtml(p.name) + qx), { maxWidth: 420 });
           // fenêtre d'information : même cadre que les étiquettes (couleur du point)
           m.on("popupopen", (e) => {
             {
@@ -1161,7 +1165,7 @@ async function renderMap(info, rows, body, jobs, selId, b = {}) {
           });
         }
         else if (p.name || qx)
-          m.bindTooltip((looksHtml(p.name) ? safeHtml(p.name) : esc(p.name)) + (b.mapLabelsOn ? "" : qx), {
+          m.bindTooltip(lazy(() => (looksHtml(p.name) ? safeHtml(p.name) : esc(p.name)) + (b.mapLabelsOn ? "" : qx)), {
             direction: "top",
             offset: [0, -6],
             permanent: !!b.mapLabelsOn,

@@ -26,6 +26,14 @@ Les versions antérieures à 0.5.0 ont été développées avant la mise en dép
 
 ---
 
+## [0.9.7.8] — Étiquettes des cartes préparées à l'ouverture — 2026-12-09
+
+### Utilisateurs
+- *Amélioré* — **Cartes plus rapides à afficher** quand les points ont une étiquette riche (HTML) : la fenêtre d'information ou l'infobulle d'un point n'est préparée qu'à sa première ouverture.
+
+### Développeurs
+- *Amélioré* — `renderMap` : contenu des fenêtres (`bindPopup`) et des infobulles (`bindTooltip`) fourni par une fonction, évaluée à la première ouverture puis gardée. DOMPurify ne nettoie plus le HTML de tous les points à l'affichage de la carte. Étiquettes permanentes : contenu préparé à l'affichage, comme avant. L'export de la carte évalue ces fonctions (`html()` dans `exportMap`).
+
 ## [0.9.7.7] — Cartes plus rapides — 2026-12-09
 
 ### Utilisateurs
