@@ -1,4 +1,4 @@
-/* UX widget grist — panneau de configuration ⚙ (version 0.9.7.8). Développeur : Ligures. Licence MIT (voir LICENSE).
+/* UX widget grist — panneau de configuration ⚙ (version 0.9.7.9). Développeur : Ligures. Licence MIT (voir LICENSE).
    Chargé à la demande par ux-widget.js (openConfig → loadPart("config")), après ux-carte.js dont il utilise les
    réglages de zonage. Partage l'espace global de ux-widget.js, qui doit être chargé avant.
    Contenu : brouillon de configuration (draft), réglages par bloc (renderConfig), couleurs des cartes et des
@@ -82,7 +82,7 @@ function zoneTableHtml(b, i) {
     `<select data-f="${f}" data-i="${i}">${opts.map(([v, l]) => `<option value="${esc(v)}" ${String(v) === String(cur) ? "selected" : ""}>${esc(l)}</option>`).join("")}</select>`;
   const lab = (txt, ctrl, tip) => `<label title="${esc(tip)}"><span class="lt">${txt}</span> ${ctrl}</label>`;
   const code =
-    { communes: "code INSEE", epci: "SIREN de l'EPCI", iris: "code IRIS (9 caractères)", legis: "code de la circonscription (ex. 2901)", college: "UAI du collège" }[zoneMode(b)] || (isGrp(zoneMode(b)) ? "nom du regroupement" : "code");
+    { communes: "code INSEE", epci: "SIREN de l'EPCI", iris: "code IRIS (9 caractères)", legis: "code de la circonscription (ex. 2901)", college: "UAI du collège", circo: "UAI de la circonscription", dep: "numéro du département (ex. 29)" }[zoneMode(b)] || (isGrp(zoneMode(b)) ? "nom du regroupement" : "code");
   return (
     lab(
       "Table",
@@ -654,11 +654,13 @@ ${
               ["iris", "IRIS (quartiers INSEE)"],
               ["legis", "circonscriptions législatives"],
               ["college", "secteurs de collège"],
+              ["circo", "circonscriptions du 1er degré"],
+              ["dep", "départements"],
               ...grpChoices(b),
             ],
             zoneMode(b),
           ),
-          "Dessine sous les points les communes qui en contiennent, les EPCI entiers (contours geo.api.gouv.fr, communes fusionnées), les IRIS des communes découpées en quartiers (service IGN, édition la plus récente), les circonscriptions législatives et les secteurs de collège (fichiers GeoJSON déposés à côté du widget), ou des regroupements de communes définis dans une table Grist (ex. réseaux pédagogiques).",
+          "Dessine sous les points les communes qui en contiennent, les EPCI entiers (contours geo.api.gouv.fr, communes fusionnées), les IRIS des communes découpées en quartiers (service IGN, édition la plus récente), les circonscriptions législatives, les secteurs de collège, les circonscriptions du 1er degré et les départements (fichiers GeoJSON déposés à côté du widget), ou des regroupements de communes définis dans une table Grist (ex. réseaux pédagogiques).",
         ) +
         (zoneMode(b)
           ? L(
@@ -673,6 +675,8 @@ ${
                     ["iris", "IRIS"],
                     ["legis", "circonscriptions législatives"],
                     ["college", "secteurs de collège"],
+                    ["circo", "circonscriptions du 1er degré"],
+                    ["dep", "départements"],
                     ...grpChoices(b),
                   ].filter(([v]) => v !== zoneMode(b)),
                 ],
@@ -701,7 +705,7 @@ ${
             L(
               `Rattachement : ${Z.label.toLowerCase()}`,
               sel(Z.colKey, [["", "position des points"], ...colOpts(s)], b[Z.colKey] || ""),
-              `Comment relier chaque point à sa zone. « position des points » : la zone dont le contour contient le point. Une colonne : la zone dont le code est la valeur de la colonne (${k === "legis" ? "ex. 2201 pour la 1re circonscription des Côtes-d'Armor" : "UAI du collège"}) ; c'est le choix à faire quand vos données font foi, par exemple pour une commune partagée entre deux zones.`,
+              `Comment relier chaque point à sa zone. « position des points » : la zone dont le contour contient le point. Une colonne : la zone dont le code est la valeur de la colonne (${{ legis: "ex. 2201 pour la 1re circonscription des Côtes-d'Armor", college: "UAI du collège", circo: "UAI de la circonscription", dep: "numéro du département, ex. 29" }[k] || "code de la zone"}) ; c'est le choix à faire quand vos données font foi, par exemple pour une commune partagée entre deux zones.`,
             ) +
             L(
               `Fichier : ${Z.label.toLowerCase()}`,
@@ -1012,6 +1016,8 @@ $("#panel").addEventListener("change", (ev) => {
       "legisCol",
       "irisCol",
       "collegeCol",
+      "circoCol",
+      "depCol",
       "zoneColor",
       "zoneSum",
       "zoneTable",

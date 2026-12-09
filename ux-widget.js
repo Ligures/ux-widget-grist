@@ -1,4 +1,4 @@
-/* UX widget grist — script principal (version 0.9.7.8). Développeur : Ligures. Licence MIT (voir LICENSE).
+/* UX widget grist — script principal (version 0.9.7.9). Développeur : Ligures. Licence MIT (voir LICENSE).
    Chargé par index.html, à la fin du corps de la page. Voir le sommaire ci-dessous.
    Depuis 0.9.5, deux parties sont chargées à la demande (loadPart), dans le même espace global :
      ux-carte.js  : cartes (Leaflet, zonages, QPV, impression et export d'une carte), si la page a une carte ;
@@ -48,7 +48,7 @@
  Texte (Markdown) : mdSize, mdEdit (modifiable depuis la page), mdNote (aspect bloc-notes)
  Liste de sélection : asSelect, selCol, selOrder, selGroup, selGroupOrder, syncId
  Carte : mapLabel, mapWheel (molette sans Ctrl), mapExportAdmin, qfFree (filtre libre, tous blocs), mapColor, mapRing + mapRules (contour), mapQpv, qpvDist,
-         qpvUrl, mapZone (communes|epci|iris|legis|college|groupe|groupe2|groupe3), mapZone2 (contours croisés), zoneHover, legisUrl, collegeUrl, legisCol, collegeCol, irisCol, mapCommune, zoneColor,
+         qpvUrl, mapZone (communes|epci|iris|legis|college|circo|dep|groupe|groupe2|groupe3), mapZone2 (contours croisés), zoneHover, legisUrl, collegeUrl, circoUrl, depUrl, legisCol, collegeCol, circoCol, depCol, irisCol, mapCommune, zoneColor,
          zoneSum, zoneTable/zoneKey/zoneVal, grpTable/grpKey/grpCol/grpLabel (et grp2…, grp3…), mapLabelsOn
 
    RÈGLES À RESPECTER
@@ -61,7 +61,7 @@
 /* ---------- État et constantes ---------- */
 // DEFAULTS — options d'une page neuve. KIND — libellé des types de vues Grist (parentKey).
 // SUPPORTED — types affichables. DEFAULT_WIDTH — largeur initiale (en sixièmes) d'un bloc ajouté.
-const VERSION = "0.9.7.8"; // voir CHANGELOG.md
+const VERSION = "0.9.7.9"; // voir CHANGELOG.md
 const DEFAULTS = {
   name: "Page composée",
   title: "",
@@ -4529,7 +4529,7 @@ $("#btnConfig").addEventListener("click", () => openConfig());
 /* Colonnes choisies dans la configuration : elles sont enregistrées par identifiant (colId), qui change quand
    on renomme une colonne dans Grist. On garde aussi leur numéro interne (colRef, stable) dans b._refs pour
    retrouver le nouvel identifiant automatiquement. */
-const COL_FIELDS = ["mapLabel", "mapColor", "mapColor2", "mapRing", "mapCommune", "selCol", "selGroup", "zoneSum", "qfField", "qfField2", "legisCol", "collegeCol", "irisCol"];
+const COL_FIELDS = ["mapLabel", "mapColor", "mapColor2", "mapRing", "mapCommune", "selCol", "selGroup", "zoneSum", "qfField", "qfField2", "legisCol", "collegeCol", "circoCol", "depCol", "irisCol"];
 const COL_SPECIAL = new Set(["", "__qpv", "__pos", "__pts"]); // valeurs qui ne sont pas des colonnes
 // colFieldTable — Table d'une option de colonne (zoneKey / zoneVal : table choisie pour colorer les zones).
 function colFieldTable(b, f) {
