@@ -1,4 +1,4 @@
-/* UX widget grist — cartes (version 0.9.7.5). Développeur : Ligures. Licence MIT (voir LICENSE).
+/* UX widget grist — cartes (version 0.9.7.7). Développeur : Ligures. Licence MIT (voir LICENSE).
    Chargé à la demande par ux-widget.js (loadPart("carte")) quand la page contient une carte, ou à l'ouverture de la
    configuration. Partage l'espace global de ux-widget.js (objet S, esc, textOf…), qui doit être chargé avant.
    Contenu : conversions de coordonnées et codes communes ; contours (geo.api.gouv.fr, IRIS de l'IGN, fichiers
@@ -414,6 +414,8 @@ function dissolve(geoms) {
   }
   return rings.length ? { type: "Polygon", coordinates: rings } : null;
 }
+// GEOM_MEMO — Contours fusionnés (EPCI, regroupements), par liste triée des codes INSEE des communes fusionnées.
+const GEOM_MEMO = new Map();
 // inGeom — Point dans une géométrie (trous compris).
 const inGeom = (g, lng, lat) =>
   polysOf(g).some((pg) => inRing(lng, lat, pg[0]) && !pg.slice(1).some((h) => inRing(lng, lat, h)));
@@ -769,9 +771,18 @@ async function drawZones(map, pts, comC, keepView, b, sumC, opt = {}) {
             ? "#6A6AF4"
             : majority(z);
     });
-    // géométrie : fusion des communes pour un EPCI
+    // géométrie : fusion des communes pour un EPCI ou un regroupement. Mémorisée pour la session (0.9.7.7) par
+    // ensemble de communes : un nouveau rendu de la page (clic sur un point, autre sélection) ne refait pas la fusion
+    const memo = !fileZ && mode !== "iris";
     const geomOf = (z) => {
       if (z.feats.length === 1) return z.feats[0].geometry;
+      const mk = memo ? z.feats.map(codeOf).sort().join(",") : null;
+      if (mk && GEOM_MEMO.has(mk)) return GEOM_MEMO.get(mk);
+      const g = fuse(z);
+      if (mk) GEOM_MEMO.set(mk, g);
+      return g;
+    };
+    const fuse = (z) => {
       const fast = dissolve(z.feats.map((f) => f.geometry));
       if (fast) return fast;
       const polys = z.feats.map((f) => polysOf(f.geometry));
@@ -804,6 +815,7 @@ async function drawZones(map, pts, comC, keepView, b, sumC, opt = {}) {
       { type: "FeatureCollection", features: feats },
       {
         pane: outline ? "zones2" : "zones",
+        renderer: map._uxRdr, // canvas commun aux points et aux zones (0.9.7.7), voir renderMap
         interactive: !outline && !hoverSecond, // seul le calque qui porte l'étiquette réagit au survol
         style: (f) =>
           outline
@@ -831,17 +843,26 @@ async function drawZones(map, pts, comC, keepView, b, sumC, opt = {}) {
       },
     ).addTo(map);
     // second zonage : le pointillé est fin, difficile à viser ; un trait transparent de 16 px le double et porte le
-    // nom de la zone au survol
+    // nom de la zone au survol. En canvas, un polygone réagit sur toute sa surface même sans fond : sans étiquette du
+    // second zonage choisie, ce calque est fait des seuls contours (lignes), pour ne réagir qu'au voisinage du trait
+    let hover = null;
     if (outline)
-      L.geoJSON(
-        { type: "FeatureCollection", features: feats },
+      hover = L.geoJSON(
+        {
+          type: "FeatureCollection",
+          features: hoverSecond
+            ? feats
+            : feats.map((f) => ({ ...f, geometry: { type: "MultiLineString", coordinates: polysOf(f.geometry).flat() } })),
+        },
         {
           pane: "zones2",
+          renderer: map._uxRdr,
           // étiquette du second zonage choisie : toute sa surface réagit au survol (fond transparent)
           style: { color: "#000", weight: 16, opacity: 0, fill: hoverSecond, fillOpacity: 0 },
           onEachFeature: (f, l) => l.bindTooltip(`<b>${esc(f.properties.name)}</b>`, { sticky: true }),
         },
       ).addTo(map);
+    map._uxStack?.(outline ? "zones2" : "zones", [layer, hover]);
     // cadrage : points + zones (IRIS compris depuis 0.9.4.24 : tous les quartiers dessinés sont visibles à l'ouverture)
     if (feats.length) map._uxExtend?.(layer.getBounds(), keepView);
     if (scale?.items.length && !outline) {
@@ -1081,6 +1102,16 @@ async function renderMap(info, rows, body, jobs, selId, b = {}) {
         11,
       ); // vue initiale sûre
       S.maps.push(map);
+      /* Dessin en canvas (0.9.7.7) : des milliers de points et des zonages détaillés en SVG ralentissaient l'affichage
+         et les déplacements. Un seul canvas pour les points, les zones et les QPV : un canvas par volet recouvrirait
+         ceux du dessous et leur prendrait le survol. L'ordre des volets (zones, second zonage, QPV, points) est
+         rétabli par _uxStack à chaque calque ajouté. */
+      const rdr = (map._uxRdr = L.canvas({ padding: 0.5 }));
+      const stack = { zones: [], zones2: [], qpv: [] };
+      map._uxStack = (pane, layers) => {
+        stack[pane].push(...layers.filter(Boolean));
+        for (const p of ["qpv", "zones2", "zones"]) for (const l of stack[p]) l.bringToBack();
+      };
       (S.mapOf ??= {})[b.id] = { map, tiles: spec.tiles, attribution: spec.attribution };
       mapGestures(map, el, b);
       S.mapOf[b.id].tileLayer = L.tileLayer(spec.tiles, { attribution: spec.attribution, maxZoom: 19 }).addTo(map);
@@ -1112,7 +1143,7 @@ async function renderMap(info, rows, body, jobs, selId, b = {}) {
       for (const p of pts) {
         p.fill = legend2 && noCv(p) ? legend2.colorOf(p.cv2) : legend ? legend.colorOf(p.cv) : null;
         p.ring = qpvRing ? (p.qpv ? (p.qpv.d ? QPV_NEAR : QPV_IN) : null) : ringOf(p.rv);
-        const m = L.circleMarker([p.lat, p.lng], style(p.id === selId, p.fill, p.ring)).addTo(map);
+        const m = L.circleMarker([p.lat, p.lng], { ...style(p.id === selId, p.fill, p.ring), renderer: rdr }).addTo(map);
         // Leaflet interprète les étiquettes comme du HTML : HTML nettoyé (popup au clic, comme la carte native), sinon texte échappé
         const qx = p.qpv ? `<div class="qpvinfo">${esc(qpvText(p.qpv))}</div>` : ""; // (l'IRIS est indiqué au survol de la zone)
         if (p.name && looksHtml(p.name) && !b.mapLabelsOn) {
@@ -1178,8 +1209,9 @@ async function renderMap(info, rows, body, jobs, selId, b = {}) {
       if (qpv && b.mapQpv) {
         if (!map.getPane("qpv")) map.createPane("qpv").style.zIndex = 360; // au-dessus des zones, sous les points
         const nIn = (pr) => pts.filter((p) => p.qpv && p.qpv.props === pr).length;
-        L.geoJSON(qpv.fc, {
+        const qpvLayer = L.geoJSON(qpv.fc, {
           pane: "qpv",
+          renderer: rdr,
           style: { color: QPV_IN, weight: 1.5, dashArray: "4 3", fillColor: QPV_IN, fillOpacity: 0.12 },
           onEachFeature: (f, l) => {
             const pr =
@@ -1190,6 +1222,7 @@ async function renderMap(info, rows, body, jobs, selId, b = {}) {
             );
           },
         }).addTo(map);
+        map._uxStack("qpv", [qpvLayer]);
       }
       const nQ = pts.filter((p) => p.qpv && !p.qpv.d).length,
         nN = pts.filter((p) => p.qpv && p.qpv.d).length;

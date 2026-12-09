@@ -26,6 +26,18 @@ Les versions antérieures à 0.5.0 ont été développées avant la mise en dép
 
 ---
 
+## [0.9.7.7] — Cartes plus rapides — 2026-12-09
+
+### Utilisateurs
+- *Amélioré* — **Cartes plus fluides** : les points, les zonages et les QPV sont dessinés en canvas au lieu de SVG. L'ouverture, le zoom et le déplacement des cartes chargées (plusieurs milliers d'établissements, zonages détaillés) sont plus rapides.
+- *Amélioré* — **Zonages par regroupement et EPCI** : les contours fusionnés sont gardés pour la session. Un clic sur un point ou un changement de sélection ne refait plus la fusion des communes.
+
+### Développeurs
+- *Amélioré* — `renderMap` : un seul renderer canvas (`map._uxRdr`) pour les points, les zones et les QPV. Un canvas par volet recouvrirait ceux du dessous et leur prendrait le survol. L'ordre des volets (zones, second zonage, QPV, points) est rétabli par `map._uxStack` à chaque calque ajouté, par `bringToBack`.
+- *Amélioré* — Second zonage : en canvas, un polygone réagit au survol sur toute sa surface, même sans fond. Sans étiquette du second zonage choisie, son calque de survol est fait des seuls contours (`MultiLineString`) et ne réagit qu'au voisinage du trait, comme en SVG.
+- *Amélioré* — `drawZones` : contours fusionnés mémorisés dans `GEOM_MEMO`, par liste triée des codes INSEE des communes fusionnées (EPCI et regroupements ; pas les zonages lus dans un fichier ni les IRIS).
+- *Note* — Impression : le canvas est imprimé à la résolution de l'écran, un peu moins net que le SVG.
+
 ## [0.9.7.6] — Import data.gouv.fr, import de fichier CSV / XLSX — 2026-12-07 → 2026-12-08
 
 ### Administrateurs
