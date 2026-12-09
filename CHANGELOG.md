@@ -26,6 +26,27 @@ Les versions antérieures à 0.5.0 ont été développées avant la mise en dép
 
 ---
 
+## [0.9.7.9] — Zonages circonscriptions du 1er degré et départements — 2026-12-09
+
+### Utilisateurs
+- *Nouveau* — **Zonages « Circonscriptions du 1er degré » et « Départements »** sur les cartes, lus dans des fichiers préparés : plus de 18 Mo de contours de communes à charger ni de fusion à calculer, l'affichage est immédiat. Les communes partagées entre circonscriptions (Rennes, Brest, Saint-Brieuc…) sont découpées par IRIS.
+
+### Administrateurs
+- *Nouveau* — Zonages `circo` et `dep` au choix dans « Zonage » et « Second zonage », avec leurs options « Rattachement » (position des points, ou colonne : UAI de la circonscription, numéro du département) et « Fichier » (vide : `circonscriptions-1d-bretagne.geojson`, `departements-bretagne.geojson`).
+- *Nouveau* — Fichier `secteurs-colleges-grisco.geojson` : secteurs de collège construits d'après les écoles publiques de GriSco et leur collège de secteur. À indiquer dans l'option « Fichier : secteurs de collège » pour le préférer à la carte scolaire nationale.
+- *Nouveau* — `outils/zonages/` : script Python qui reconstruit ces trois fichiers à partir des IRIS de l'IGN et d'un export de la table des établissements (communes sans école rattachées à la zone voisine de plus longue frontière, communes partagées découpées par IRIS). Voir son README.
+
+### Développeurs
+- *Nouveau* — `FILE_ZONES.circo` et `FILE_ZONES.dep` (`circoUrl`, `circoCol`, `depUrl`, `depCol`) ; `COL_FIELDS` suit `circoCol` et `depCol`.
+
+## [0.9.7.8] — Étiquettes des cartes préparées à l'ouverture — 2026-12-09
+
+### Utilisateurs
+- *Amélioré* — **Cartes plus rapides à afficher** quand les points ont une étiquette riche (HTML) : la fenêtre d'information ou l'infobulle d'un point n'est préparée qu'à sa première ouverture.
+
+### Développeurs
+- *Amélioré* — `renderMap` : contenu des fenêtres (`bindPopup`) et des infobulles (`bindTooltip`) fourni par une fonction, évaluée à la première ouverture puis gardée. DOMPurify ne nettoie plus le HTML de tous les points à l'affichage de la carte. Étiquettes permanentes : contenu préparé à l'affichage, comme avant. L'export de la carte évalue ces fonctions (`html()` dans `exportMap`).
+
 ## [0.9.7.7] — Cartes plus rapides — 2026-12-09
 
 ### Utilisateurs

@@ -1,4 +1,4 @@
-/* UX widget grist — cartes (version 0.9.7.7). Développeur : Ligures. Licence MIT (voir LICENSE).
+/* UX widget grist — cartes (version 0.9.7.9). Développeur : Ligures. Licence MIT (voir LICENSE).
    Chargé à la demande par ux-widget.js (loadPart("carte")) quand la page contient une carte, ou à l'ouverture de la
    configuration. Partage l'espace global de ux-widget.js (objet S, esc, textOf…), qui doit être chargé avant.
    Contenu : conversions de coordonnées et codes communes ; contours (geo.api.gouv.fr, IRIS de l'IGN, fichiers
@@ -220,7 +220,7 @@ const loadClip = () =>
   (clipP ??= (window.polygonClipping ? Promise.resolve() : loadLib(LIBS.clip, "polygon-clipping")).catch(
     () => {},
   ));
-// zoneMode — Zonage demandé pour un bloc carte : "", "communes", "epci", "iris", "legis", "college" ou "groupe".
+// zoneMode — Zonage demandé pour un bloc carte : "", "communes", "epci", "iris", "legis", "college", "circo", "dep" ou "groupe".
 const zoneMode = (b) => b.mapZone || (b.mapCommunes ? "communes" : "");
 // needsInsee — Le zonage (principal ou second) s'appuie-t-il sur le code INSEE des points ? (pas les circonscriptions)
 const needsInsee = (b) =>
@@ -441,6 +441,26 @@ const FILE_ZONES = {
     one: "secteur",
     code: [/^(uai|code_?uai|code_?rne|rne|numero_?uai|uai_?college|identifiant_?(de_?l_?)?etab(lissement)?)$/i, /uai|rne/i, /^code$/i],
     name: [/^(nom|lib(elle)?|appellation)_?(college|etab|etablissement)/i, /college|etab/i, /^nom/i, /^lib/i, /appellation/i],
+  },
+  // circonscriptions du 1er degré et départements (0.9.7.9) : fichiers construits à partir des IRIS et des écoles
+  // de GriSco (outils/zonages, voir le README) ; code = UAI de la circonscription ou numéro du département
+  circo: {
+    def: "circonscriptions-1d-bretagne.geojson",
+    urlKey: "circoUrl",
+    colKey: "circoCol",
+    label: "Circonscriptions du 1er degré",
+    one: "circonscription",
+    code: [/^(code|uai|code_?uai|uai_?circo)$/i, /uai/i, /code/i],
+    name: [/^(nom|lib(elle)?)$/i, /^nom/i, /^lib/i],
+  },
+  dep: {
+    def: "departements-bretagne.geojson",
+    urlKey: "depUrl",
+    colKey: "depCol",
+    label: "Départements",
+    one: "département",
+    code: [/^(code|code_?dep|dep)$/i, /dep/i, /code/i],
+    name: [/^(nom|lib(elle)?)$/i, /^nom/i, /^lib/i],
   },
 };
 const zoneFileCache = {};
@@ -926,6 +946,8 @@ const ZONE_CHOICES = [
   ["iris", "Quartiers IRIS"],
   ["legis", "Circonscriptions législatives"],
   ["college", "Secteurs de collège"],
+  ["circo", "Circonscriptions du 1er degré"],
+  ["dep", "Départements"],
   ["groupe", "Regroupements de communes"],
   ["groupe2", "Regroupements de communes 2"],
   ["groupe3", "Regroupements de communes 3"],
@@ -1146,8 +1168,12 @@ async function renderMap(info, rows, body, jobs, selId, b = {}) {
         const m = L.circleMarker([p.lat, p.lng], { ...style(p.id === selId, p.fill, p.ring), renderer: rdr }).addTo(map);
         // Leaflet interprète les étiquettes comme du HTML : HTML nettoyé (popup au clic, comme la carte native), sinon texte échappé
         const qx = p.qpv ? `<div class="qpvinfo">${esc(qpvText(p.qpv))}</div>` : ""; // (l'IRIS est indiqué au survol de la zone)
+        // contenu préparé à la première ouverture seulement (0.9.7.8) : le HTML de chaque point n'est plus nettoyé
+        // (DOMPurify) à l'affichage de la carte, mais quand sa fenêtre ou son infobulle s'ouvre, puis gardé
+        let tipHtml = null;
+        const lazy = (f) => () => (tipHtml ??= f());
         if (p.name && looksHtml(p.name) && !b.mapLabelsOn) {
-          m.bindPopup(safeHtml(p.name) + qx, { maxWidth: 420 });
+          m.bindPopup(lazy(() => safeHtml(p.name) + qx), { maxWidth: 420 });
           // fenêtre d'information : même cadre que les étiquettes (couleur du point)
           m.on("popupopen", (e) => {
             {
@@ -1161,7 +1187,7 @@ async function renderMap(info, rows, body, jobs, selId, b = {}) {
           });
         }
         else if (p.name || qx)
-          m.bindTooltip((looksHtml(p.name) ? safeHtml(p.name) : esc(p.name)) + (b.mapLabelsOn ? "" : qx), {
+          m.bindTooltip(lazy(() => (looksHtml(p.name) ? safeHtml(p.name) : esc(p.name)) + (b.mapLabelsOn ? "" : qx)), {
             direction: "top",
             offset: [0, -6],
             permanent: !!b.mapLabelsOn,

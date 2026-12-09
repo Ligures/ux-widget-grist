@@ -7,7 +7,7 @@ Widget personnalisé [Grist](https://www.getgrist.com/) qui rassemble sur **une 
 
 Le widget ne duplique rien. Il **relit la configuration des vues Grist** (tables de métadonnées `_grist_*`) et en reproduit le rendu. Cela comprend les colonnes affichées, le tri, les filtres, les liaisons entre vues, la mise en forme conditionnelle et la disposition des fiches. Quand une vue change dans Grist, la page suit.
 
-**Version actuelle : 0.9.7.7** (en développement) · Développeur : **Ligures** — voir le [journal des modifications](CHANGELOG.md).
+**Version actuelle : 0.9.7.9** (en développement) · Développeur : **Ligures** — voir le [journal des modifications](CHANGELOG.md).
 Pour l'usage au quotidien, voir le [guide d'utilisation](GUIDE-UTILISATEUR.md), aussi accessible dans le widget par le bouton **Aide**.
 
 ---
@@ -168,6 +168,8 @@ Un bloc carte reprend le widget carte de Grist : colonnes Nom / Latitude / Longi
 | IRIS | Géoplateforme IGN, couche WFS `STATISTICALUNITS.IRISGE:iris_ge` | IRIS des communes découpées ; les autres communes en entier (code IRIS : code INSEE + `0000`) |
 | Circonscriptions législatives | Fichier `circonscriptions-bretagne.geojson` déposé à côté du widget (extrait du fichier national data.gouv.fr) | Circonscriptions qui contiennent des points |
 | Secteurs de collège | Fichier `secteurs-colleges-bretagne.geojson` déposé à côté du widget (extrait du fichier national data.gouv.fr) | Secteurs qui contiennent des points |
+| Circonscriptions du 1er degré | Fichier `circonscriptions-1d-bretagne.geojson`, construit à partir des IRIS et des écoles de GriSco (`outils/zonages`) | Code : UAI de la circonscription ; communes partagées découpées par IRIS |
+| Départements | Fichier `departements-bretagne.geojson` (IRIS fusionnés, `outils/zonages`) | Code : numéro du département |
 | Regroupements de communes | Table Grist des communes (ex. `P_Communes` : code INSEE + réseau pédagogique), contours geo.api.gouv.fr fusionnés | Regroupements qui contiennent des points, dessinés en entier |
 | QPV | Fichier GeoJSON fourni (QPV 2024, ANCT) | Points dans un QPV ou à moins de X m |
 
@@ -207,6 +209,8 @@ Les fichiers nationaux sont trop lourds pour être lus à chaque ouverture : on 
 4. **Construire le fichier**, puis télécharger `secteurs-colleges-bretagne.geojson` et le déposer à côté de `index.html`.
 
 Chaque secteur réunit les communes rattachées à un seul collège. Une commune découpée par rues entre plusieurs collèges forme une zone « partagée » à part. Le fichier CSV reste dans le navigateur : seuls les codes de département sont envoyés à geo.api.gouv.fr pour obtenir les contours des communes.
+
+**Circonscriptions du 1er degré, départements, secteurs de collège d'après les écoles** : `outils/zonages/zonages.py` construit ces fichiers à partir des IRIS de l'IGN et d'un export de la table des établissements (voir `outils/zonages/README.md`). Le fichier `secteurs-colleges-grisco.geojson` qu'il produit s'utilise par l'option « Fichier : secteurs de collège ».
 
 **Plusieurs fichiers** : l'option « Fichier : … » accepte plusieurs noms séparés par des virgules, par exemple `secteurs-colleges-bretagne.geojson, secteurs-colleges-22.geojson` pour compléter la carte scolaire nationale par un fichier départemental (les Côtes-d'Armor n'y figurent pas en 2026). Un collège présent dans deux fichiers, comme un collège dont le secteur couvre deux départements, ne forme qu'une zone.
 
