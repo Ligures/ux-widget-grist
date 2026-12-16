@@ -128,6 +128,7 @@ Les réglages d'une carte sont regroupés en quatre encadrés.
 | Zoom à la molette sans Ctrl | La molette et un doigt agissent directement sur la carte (ancien comportement). Par défaut, ils font défiler la page : Ctrl + molette ou deux doigts pour la carte |
 | Couleur selon | Couleur des points selon une colonne |
 | … sinon selon | Pour les points dont la colonne « Couleur selon » est vide : couleur selon une 2ᵉ colonne (teintes différentes, légende à part, sous le nom de la colonne). Les autres points gardent leur couleur |
+| Taille selon | Taille des points selon une colonne de type Numérique ou Entier (par exemple l'effectif) : la surface du point est proportionnelle à la valeur, de 4 px de rayon (valeur vide ou nulle) à 18 px (valeur la plus haute de la table). L'échelle porte sur toutes les lignes, un point garde sa taille quand on filtre. Légende : trois cercles et leurs valeurs. Une colonne formule restée de type « Any » n'est pas proposée |
 
 **Contour des points**
 

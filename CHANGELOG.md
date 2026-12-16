@@ -26,131 +26,47 @@ Les versions antérieures à 0.5.0 ont été développées avant la mise en dép
 
 ---
 
-## [0.9.7.9] — Zonages circonscriptions du 1er degré et départements — 2026-12-09
+## [0.9.8.0] — Taille des points selon une colonne, secteurs de collège sans zone partagée — 2026-12-16
+
+Palier 0.9.8 ; les livraisons 0.9.7.0 à 0.9.7.9 sont regroupées dans « 0.9.7 » ci-dessous.
 
 ### Utilisateurs
-- *Nouveau* — **Zonages « Circonscriptions du 1er degré » et « Départements »** sur les cartes, lus dans des fichiers préparés : plus de 18 Mo de contours de communes à charger ni de fusion à calculer, l'affichage est immédiat. Les communes partagées entre circonscriptions (Rennes, Brest, Saint-Brieuc…) sont découpées par IRIS.
+- *Nouveau* — **Cartes : taille des points selon une colonne** (par exemple l'effectif d'une école) : la surface du point est proportionnelle à la valeur. Un point garde sa taille quand on filtre. Légende : trois cercles et leurs valeurs, sous la légende des couleurs. Les gros points sont dessinés sous les petits.
+- *Amélioré* — **Secteurs de collège** (`secteurs-colleges-bretagne.geojson`) : plus de zone « partagée ». Les communes découpées entre plusieurs collèges (Brest, Rennes, Quimper, Lorient, Vannes…) sont réparties par quartier IRIS, d'après les écoles publiques de GriSco et leur collège de secteur. Le quartier d'une école rattachée à plusieurs collèges, et une commune non découpée en IRIS qui relève de plusieurs collèges, figurent dans le secteur de chacun : ces secteurs se chevauchent, et un point situé dans un chevauchement compte pour chacun d'eux.
 
 ### Administrateurs
-- *Nouveau* — Zonages `circo` et `dep` au choix dans « Zonage » et « Second zonage », avec leurs options « Rattachement » (position des points, ou colonne : UAI de la circonscription, numéro du département) et « Fichier » (vide : `circonscriptions-1d-bretagne.geojson`, `departements-bretagne.geojson`).
-- *Nouveau* — Fichier `secteurs-colleges-grisco.geojson` : secteurs de collège construits d'après les écoles publiques de GriSco et leur collège de secteur. À indiquer dans l'option « Fichier : secteurs de collège » pour le préférer à la carte scolaire nationale.
-- *Nouveau* — `outils/zonages/` : script Python qui reconstruit ces trois fichiers à partir des IRIS de l'IGN et d'un export de la table des établissements (communes sans école rattachées à la zone voisine de plus longue frontière, communes partagées découpées par IRIS). Voir son README.
+- *Nouveau* — Carte, encadré des points : réglage **Taille selon** (colonnes de type Numérique ou Entier). Rayon de 4 px (valeur vide, nulle ou négative) à 18 px (valeur la plus haute de la table). Sans colonne choisie, rien ne change.
+- *Nouveau* — `outils/secteurs-iris.py` : découpe par IRIS les communes partagées du fichier des secteurs de collège (fichier produit par `outils/secteurs-colleges.html`, IRIS GE de l'IGN, export de REF_ETAB). Il produit aussi un rapport CSV, IRIS par IRIS. Voir le README.
 
 ### Développeurs
-- *Nouveau* — `FILE_ZONES.circo` et `FILE_ZONES.dep` (`circoUrl`, `circoCol`, `depUrl`, `depCol`) ; `COL_FIELDS` suit `circoCol` et `depCol`.
+- *Nouveau* — `b.mapSize`, `SIZE_R = [4, 18]`, `sizeSteps(max)` ; rayon `√(r₀² + (r₁² − r₀²) · v / max)`, maximum lu dans `S.byId[tableId]` (toutes les lignes). `style0` et `style` reçoivent le rayon ; `m.r` gardé pour la resélection. Légende `.map-legend .sz` (aussi dans l'export de la carte).
+- *Nouveau* — `secteurs-colleges-bretagne.geojson` : propriété `communes_partielles` (communes dont le secteur ne reçoit qu'une partie) ; `partage` toujours `false`.
 
-## [0.9.7.8] — Étiquettes des cartes préparées à l'ouverture — 2026-12-09
+## [0.9.7] — Séparateurs, glisser-déposer dans la configuration, cartes plus rapides, nouveaux zonages, outils d'import — 2026-11-24 → 2026-12-09
+
+Regroupe les livraisons 0.9.7.0 à 0.9.7.9.
 
 ### Utilisateurs
-- *Amélioré* — **Cartes plus rapides à afficher** quand les points ont une étiquette riche (HTML) : la fenêtre d'information ou l'infobulle d'un point n'est préparée qu'à sa première ouverture.
-
-### Développeurs
-- *Amélioré* — `renderMap` : contenu des fenêtres (`bindPopup`) et des infobulles (`bindTooltip`) fourni par une fonction, évaluée à la première ouverture puis gardée. DOMPurify ne nettoie plus le HTML de tous les points à l'affichage de la carte. Étiquettes permanentes : contenu préparé à l'affichage, comme avant. L'export de la carte évalue ces fonctions (`html()` dans `exportMap`).
-
-## [0.9.7.7] — Cartes plus rapides — 2026-12-09
-
-### Utilisateurs
-- *Amélioré* — **Cartes plus fluides** : les points, les zonages et les QPV sont dessinés en canvas au lieu de SVG. L'ouverture, le zoom et le déplacement des cartes chargées (plusieurs milliers d'établissements, zonages détaillés) sont plus rapides.
-- *Amélioré* — **Zonages par regroupement et EPCI** : les contours fusionnés sont gardés pour la session. Un clic sur un point ou un changement de sélection ne refait plus la fusion des communes.
-
-### Développeurs
-- *Amélioré* — `renderMap` : un seul renderer canvas (`map._uxRdr`) pour les points, les zones et les QPV. Un canvas par volet recouvrirait ceux du dessous et leur prendrait le survol. L'ordre des volets (zones, second zonage, QPV, points) est rétabli par `map._uxStack` à chaque calque ajouté, par `bringToBack`.
-- *Amélioré* — Second zonage : en canvas, un polygone réagit au survol sur toute sa surface, même sans fond. Sans étiquette du second zonage choisie, son calque de survol est fait des seuls contours (`MultiLineString`) et ne réagit qu'au voisinage du trait, comme en SVG.
-- *Amélioré* — `drawZones` : contours fusionnés mémorisés dans `GEOM_MEMO`, par liste triée des codes INSEE des communes fusionnées (EPCI et regroupements ; pas les zonages lus dans un fichier ni les IRIS).
-- *Note* — Impression : le canvas est imprimé à la résolution de l'écran, un peu moins net que le SVG.
-
-## [0.9.7.6] — Import data.gouv.fr, import de fichier CSV / XLSX — 2026-12-07 → 2026-12-08
+- *Nouveau* — **Séparateurs** : une page peut être découpée en parties, chacune annoncée par un titre, une ligne de commentaire en gris et un trait ; un séparateur peut annoncer une colonne de la page. Une partie dont aucun bloc n'est affiché n'apparaît pas.
+- *Nouveau* — **Zonages « Circonscriptions du 1er degré » et « Départements »** sur les cartes, lus dans des fichiers préparés : affichage immédiat. Les communes partagées entre circonscriptions sont découpées par IRIS.
+- *Amélioré* — **Cartes plus fluides** : points, zonages et QPV dessinés en canvas ; contours fusionnés (EPCI, regroupements) gardés pour la session ; fenêtres et infobulles des points préparées à leur première ouverture.
+- *Amélioré* — **Graphiques avancés** : couleurs réglées dans Grist ; légende sous le graphique (hors camemberts), un clic sur une série la masque ou la réaffiche ; une valeur au-dessus de la barre la plus haute n'est plus tronquée.
+- *Amélioré* — **Filtre libre** : la liste des valeurs s'ouvre dès que la colonne est choisie.
+- *Retiré* — **Actualisation automatique** : utiliser le bouton **Actualiser** pour voir une modification faite ailleurs.
 
 ### Administrateurs
-- *Nouveau* — **Import data.gouv.fr** (`outils/import-datagouv.html`, widget personnalisé à accès complet) : importe dans une table Grist des lignes d'une ressource tabulaire de data.gouv.fr, avec filtres, choix des colonnes, résolution des colonnes de référence, mise à jour incrémentale (ajout, mise à jour, marquage obsolète) et configurations nommées enregistrées dans une table. Voir le guide administrateur.
-- *Nouveau* — **Import de fichier CSV / XLSX** (`outils/import-fichier.html`, widget personnalisé à accès complet) : importe dans une table Grist un fichier CSV, XLSX, XLS ou ODS lu dans le navigateur, avec appairage des colonnes, filtres, résolution des colonnes de référence, mise à jour incrémentale et marquage obsolète limité à un périmètre (jamais de suppression). Une analyse sans écriture précède l'import ; au-delà d'un seuil de lignes à marquer obsolètes (30 % par défaut), une confirmation est exigée. Configurations nommées comme pour l'import data.gouv.fr. Voir le guide administrateur.
+- *Nouveau* — ⚙ → **2. Vues retenues** : **+ Ajouter un séparateur** (nom, commentaire, largeur, colonne de départ ; fond orangé dans la liste) ; **glisser-déposer** des vues et des séparateurs par la poignée ⠿ ; un clic dans l'aperçu de la disposition déplie les réglages du bloc.
+- *Nouveau* — Zonages `circo` et `dep`, avec leurs options « Rattachement » et « Fichier » ; fichier `secteurs-colleges-grisco.geojson` (secteurs d'après les écoles de GriSco) ; `outils/zonages/` pour reconstruire ces fichiers.
+- *Nouveau* — **Import data.gouv.fr** (`outils/import-datagouv.html`) et **import de fichier CSV / XLSX** (`outils/import-fichier.html`) : widgets à accès complet, avec filtres, appairage des colonnes, mise à jour incrémentale, marquage obsolète et configurations nommées. Voir le guide administrateur.
+- *Amélioré* — Réglages d'un bloc : libellé à gauche, contrôle calé à droite, libellés jamais coupés ; nom de la vue en premier (en bleu), type en gris ; sous-titre en case « Sous-titre : description de la vue ».
+- *Retiré* — Encadré **Couleurs du graphique**, réglage **Actualisation automatique**, case **Seulement si la page a d'autres données**. Les réglages enregistrés sont ignorés.
+- *Sécurité* — `index.html` : instances Grist retirées de `connect-src`.
 
 ### Développeurs
-- *Nouveau* — `outils/import-datagouv.html` : widget autonome (aucune dépendance à `ux-widget.js`, `ux-widget.css` ni `index.html`), habillage DSFR via jsDelivr, API tabulaire `tabular-api.data.gouv.fr` (pages de 200 lignes), écriture par `applyUserActions` (`BulkAddRecord`, `BulkUpdateRecord`) par lots de 500, schéma des tables lu dans `_grist_Tables` et `_grist_Tables_column`. Configuration dans les options de la vue (`grist.setOption`) et, au choix, dans une table de configurations.
-- *Nouveau* — `outils/import-fichier.html` : widget autonome, même logique d'écriture que l'import data.gouv.fr. Lecture des fichiers par PapaParse 5.4.1 (CSV) et SheetJS 0.20.3 (XLSX, XLS, ODS). PapaParse vient de jsDelivr ; SheetJS est servi depuis le dépôt (`outils/lib/`), car ses versions corrigées (CVE-2023-30533, CVE-2024-22363) ne sont publiées que sur cdn.sheetjs.com.
-- *Sécurité* — Outils d'import : script dans un fichier séparé (`outils/import-datagouv.js`, `outils/import-fichier.js`), politique de sécurité (CSP) sans script en ligne, connexions limitées à `tabular-api.data.gouv.fr` (import data.gouv.fr) ou au seul site du widget (import de fichier), empreintes d'intégrité (SRI) pour DSFR et PapaParse. Les configurations enregistrées portent un champ `widget` pour distinguer les deux outils dans une même table de stockage.
-
-## [0.9.7.5] — Réglages des encadrés lisibles — 2026-11-28
-
-### Administrateurs
-- *Corrigé* — Réglages d'un bloc (0.9.7.4) : dans les encadrés étroits (zones sous les points, points…), les libellés étaient coupés en quelques lettres. Ils restent entiers ; si la place manque, la liste passe dessous, calée à droite.
-
-### Développeurs
-- *Corrigé* — `.chosen .ctrls > label`, `.chosen .mgrp > label` : `flex-wrap`, `.lt` non rétrécissable, contrôle en `margin-left: auto`.
-
-## [0.9.7.4] — Légende des graphiques sous le graphique, configuration au glisser-déposer — 2026-11-28
-
-### Utilisateurs
-- *Amélioré* — **Légende des graphiques avancés** (hors camemberts) : affichée sous le graphique, sur une seule ligne tant qu'il y a la place ; elle ne recouvre plus les textes de l'axe horizontal. Un clic sur une série la masque ou la réaffiche.
-
-### Administrateurs
-- *Nouveau* — **Glisser-déposer** dans « 2. Vues retenues » : la poignée ⠿ d'une vue ou d'un séparateur le déplace (souris ou écran tactile) ; les flèches ↑ ↓ restent.
-- *Nouveau* — **Aperçu de la disposition** : un clic sur un bloc déplie ses réglages et y fait défiler la configuration.
-- *Amélioré* — En-tête des vues retenues : nom trop long coupé par « … » (en entier au survol, avec la page et la table) ; les boutons ↑ ↓ ✕ restent visibles.
-- *Amélioré* — Réglages d'un bloc : libellé à gauche, liste, case ou champ calé à droite. Le sous-titre devient une case « Sous-titre : description de la vue ».
-- *Amélioré* — Séparateur : nom, commentaire, largeur et colonne sur une ligne (si la largeur du panneau le permet).
-- *Amélioré* — Graphiques avancés : la position et l'orientation de la légende réglées dans Grist ne sont plus reprises ; seul son affichage l'est (Style → Legend).
-- *Retiré* — Case **Seulement si la page a d'autres données** : un bloc vide suit l'option générale « Masquer les blocs sans données ». Les réglages enregistrés sont ignorés.
-
-### Développeurs
-- *Nouveau* — `plotLegend(el, want, reversed)` : légende HTML (`.plegend`, `.pleg`) d'après `el._fullData` (séries éclatées par regroupement comprises, sans bascule pour celles-ci), `Plotly.restyle` de `visible` ; `layout.showlegend = false` hors camemberts.
-- *Nouveau* — Configuration : `gotoBlock(id)` (`[data-goto]` dans l'aperçu, `li[data-bid]`, classe `flash`) ; glisser-déposer par événements `pointer*` sur `.dragh` (`setPointerCapture`, classes `dragging`, `drop-before`, `drop-after`, défilement de `.pbody` près des bords).
-- *Retiré* — `b.needOthers`, classe `needothers`.
-
-## [0.9.7.3] — Étiquettes des barres, en-têtes de la configuration — 2026-11-25
-
-### Utilisateurs
-- *Corrigé* — **Graphiques avancés** : une valeur affichée au-dessus de la barre la plus haute n'est plus tronquée.
-
-### Administrateurs
-- *Amélioré* — **2. Vues retenues** et **1. Vues disponibles** : le nom de la vue apparaît en premier, en bleu, après l'icône de son type ; le type suit en gris.
-- *Amélioré* — Graphiques avancés : la marge réglée dans Grist (Style → Layout → Margins) est reprise.
-
-### Développeurs
-- *Corrigé* — `renderAdvChart` : `cliponaxis: false` sur les traces `bar` (sauf réglage contraire), marge haute de 24 px si des étiquettes de barres sont hors de la barre, `spec.layout.margin` prioritaire.
-- *Amélioré* — `kindTitle` : `.ctitle` (bleu) puis `.ctype` (gris).
-
-## [0.9.7.2] — Séparateurs : colonne de départ, couleur dans la configuration — 2026-11-24
-
-### Utilisateurs
-- *Amélioré* — **Séparateurs** : un séparateur peut annoncer une colonne de la page (par exemple la colonne de droite d'une page en 2/3 – 1/3) ; il n'occupe que sa propre hauteur.
-
-### Administrateurs
-- *Nouveau* — Séparateur : réglage **Colonne** (1 à 6, 1 par défaut), à côté de la largeur. Les séparateurs existants gardent la colonne 1.
-- *Amélioré* — **2. Vues retenues** : les séparateurs ont un fond et un liseré orangés, distincts des vues.
-
-### Développeurs
-- *Nouveau* — `b.start` des séparateurs (`grid-column: start / span largeur`, largeur bornée à 7 − start) ; `.usep { align-self: start }` ; `.chosen li.sepitem` (clair et sombre).
-
-## [0.9.7.1] — Séparateurs en disposition « empilée » — 2026-11-24
-
-### Utilisateurs
-- *Corrigé* — **Séparateurs** : ils n'apparaissaient pas quand la page est réglée sur « Empiler les blocs sans trous » ; ils passaient sous les blocs suivants.
-
-### Développeurs
-- *Corrigé* — `setupMasonry` réserve aussi la hauteur des `.usep`.
-
-## [0.9.7.0] — Séparateurs, sans réglage des couleurs ni actualisation automatique — 2026-11-24
-
-Palier 0.9.7 ; les livraisons 0.9.6.0 à 0.9.6.15 sont regroupées dans « 0.9.6 » ci-dessous.
-
-### Utilisateurs
-- *Nouveau* — **Séparateurs** : une page peut être découpée en parties, chacune annoncée par un titre, une ligne de commentaire en gris et un trait. Une partie dont aucun bloc n'est affiché (droits, blocs vides) n'apparaît pas.
-- *Amélioré* — **Filtre libre** : dès que la colonne est choisie, la liste de ses valeurs s'ouvre, sans clic supplémentaire.
-- *Retiré* — **Actualisation automatique** : une modification faite ailleurs (autre table, autre utilisateur) n'apparaît plus d'elle-même ; utiliser le bouton **Actualiser**. Les saisies faites dans le widget restent visibles aussitôt. Le début et la fin d'une maintenance s'appliquent à la prochaine ouverture ou au prochain clic sur Actualiser.
-- *Amélioré* — **Graphiques avancés** : ils s'affichent avec les couleurs réglées dans Grist, que le widget ne modifie plus.
-
-### Administrateurs
-- *Nouveau* — ⚙ → **2. Vues retenues** : bouton **+ Ajouter un séparateur** ; nom, commentaire et largeur (1 à 6 colonnes), placé avec ↑ ↓ devant les vues qu'il annonce. Il commence toujours une nouvelle rangée. Avec « Combler automatiquement les espaces libres », une vue placée après un séparateur peut remonter dans un espace libre au-dessus de lui : décocher l'option si c'est gênant.
-- *Retiré* — Encadré **Couleurs du graphique** (colonne de codes, correspondance, couleur de repli), sur les graphiques natifs comme avancés. Les graphiques natifs prennent la palette du widget ; les graphiques avancés, leurs couleurs Grist. Les réglages déjà enregistrés sont ignorés.
-- *Retiré* — Réglage **Actualisation automatique** (4. Affichage).
-- *Sécurité* — `index.html` : les adresses des instances Grist sont retirées de `connect-src` (elles ne servaient qu'à l'actualisation automatique).
-
-### Développeurs
-- *Nouveau* — Séparateur = élément `{ id: "sepN", sep: true, name, note, width }` de `cfg.blocks` ; ignoré par le chargement (aucune section), `insertSeparators(frag)` après le rendu (devant la première vue affichée qui le suit, `div.usep`, `h2.usep-t`, `.usep-n`) ; exclu de « Tout replier » et de l'impression d'une carte seule.
-- *Nouveau* — `S.qf3Auto` : `qf3Open` sur le filtre libre du bloc après le rendu qui suit le choix de la colonne.
-- *Retiré* — `hexColor`, `pieKey`, `pieColorMapOf`, `pieCustom`, `pieColors`, champs `pieColorCol`, `pieColorMap`, `pieColorDefault` (`.pcs`, `.pcsl`).
-- *Retiré* — `liveStart`, `liveCheck`, `docState`, `live`, `refreshEvery`, `REFRESH_CHOICES`, `nav.refresh`, `#cRefresh` ; `docActions` garde seulement `applyUserActions` et la remise à zéro de `S.navAccess`.
+- *Nouveau* — Séparateur `{ id: "sepN", sep: true, name, note, width, start }` dans `cfg.blocks`, `insertSeparators(frag)`, `.usep` réservé par `setupMasonry`.
+- *Nouveau* — `plotLegend`, `gotoBlock`, glisser-déposer par événements `pointer*` ; `FILE_ZONES.circo` et `FILE_ZONES.dep` ; renderer canvas unique (`map._uxRdr`, `map._uxStack`), `GEOM_MEMO`, contenus `bindPopup` / `bindTooltip` paresseux.
+- *Nouveau* — Outils d'import autonomes (script séparé, CSP sans script en ligne, SRI ; SheetJS servi depuis `outils/lib/`).
+- *Retiré* — Code des couleurs de graphique (`pieColor*`) et de l'actualisation automatique (`liveStart`, `liveCheck`, `docState`, `refreshEvery`), `b.needOthers`.
 
 ## [0.9.6] — Maintenance, titres et pliage des blocs, pages en boutons, graphiques avancés — 2026-11-09 → 2026-11-15
 

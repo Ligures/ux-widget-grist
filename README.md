@@ -7,7 +7,7 @@ Widget personnalisé [Grist](https://www.getgrist.com/) qui rassemble sur **une 
 
 Le widget ne duplique rien. Il **relit la configuration des vues Grist** (tables de métadonnées `_grist_*`) et en reproduit le rendu. Cela comprend les colonnes affichées, le tri, les filtres, les liaisons entre vues, la mise en forme conditionnelle et la disposition des fiches. Quand une vue change dans Grist, la page suit.
 
-**Version actuelle : 0.9.7.9** (en développement) · Développeur : **Ligures** — voir le [journal des modifications](CHANGELOG.md).
+**Version actuelle : 0.9.8.0** (en développement) · Développeur : **Ligures** — voir le [journal des modifications](CHANGELOG.md).
 Pour l'usage au quotidien, voir le [guide d'utilisation](GUIDE-UTILISATEUR.md), aussi accessible dans le widget par le bouton **Aide**.
 
 ---
@@ -157,6 +157,7 @@ Un bloc carte reprend le widget carte de Grist : colonnes Nom / Latitude / Longi
 **Points**
 - **Étiquette** : par défaut la colonne « Name » de la carte Grist. Si elle contient du HTML, l'étiquette s'ouvre au clic, après nettoyage.
 - **Couleur selon** une colonne.
+- **Taille selon** une colonne numérique (par exemple l'effectif) : surface du point proportionnelle à la valeur, échelle calculée sur toute la table, légende en trois cercles.
 - **Contour selon** une colonne, avec 3 couleurs choisies au plus, ou selon la **situation QPV**.
 
 **Zonages** (sous les points)
@@ -167,7 +168,7 @@ Un bloc carte reprend le widget carte de Grist : colonnes Nom / Latitude / Longi
 | EPCI | geo.api.gouv.fr, communes fusionnées | EPCI entiers |
 | IRIS | Géoplateforme IGN, couche WFS `STATISTICALUNITS.IRISGE:iris_ge` | IRIS des communes découpées ; les autres communes en entier (code IRIS : code INSEE + `0000`) |
 | Circonscriptions législatives | Fichier `circonscriptions-bretagne.geojson` déposé à côté du widget (extrait du fichier national data.gouv.fr) | Circonscriptions qui contiennent des points |
-| Secteurs de collège | Fichier `secteurs-colleges-bretagne.geojson` déposé à côté du widget (extrait du fichier national data.gouv.fr) | Secteurs qui contiennent des points |
+| Secteurs de collège | Fichier `secteurs-colleges-bretagne.geojson` déposé à côté du widget (carte scolaire nationale, communes partagées découpées par IRIS avec `outils/secteurs-iris.py`) | Secteurs qui contiennent des points ; des secteurs peuvent se chevaucher (école rattachée à plusieurs collèges) |
 | Circonscriptions du 1er degré | Fichier `circonscriptions-1d-bretagne.geojson`, construit à partir des IRIS et des écoles de GriSco (`outils/zonages`) | Code : UAI de la circonscription ; communes partagées découpées par IRIS |
 | Départements | Fichier `departements-bretagne.geojson` (IRIS fusionnés, `outils/zonages`) | Code : numéro du département |
 | Regroupements de communes | Table Grist des communes (ex. `P_Communes` : code INSEE + réseau pédagogique), contours geo.api.gouv.fr fusionnés | Regroupements qui contiennent des points, dessinés en entier |
@@ -209,6 +210,13 @@ Les fichiers nationaux sont trop lourds pour être lus à chaque ouverture : on 
 4. **Construire le fichier**, puis télécharger `secteurs-colleges-bretagne.geojson` et le déposer à côté de `index.html`.
 
 Chaque secteur réunit les communes rattachées à un seul collège. Une commune découpée par rues entre plusieurs collèges forme une zone « partagée » à part. Le fichier CSV reste dans le navigateur : seuls les codes de département sont envoyés à geo.api.gouv.fr pour obtenir les contours des communes.
+
+**Découpe des communes partagées par IRIS** : `outils/secteurs-iris.py` (Python 3, paquets `shapely` 2.1 ou plus, `pandas`, `openpyxl`) remplace les zones « partagées » du fichier précédent.
+1. Exporter les contours IRIS GE des communes partagées en GeoJSON (EPSG:4326), par exemple dans QGIS depuis la couche WFS `STATISTICALUNITS.IRISGE:iris_ge` de la Géoplateforme, ou depuis IRIS GE téléchargé sur cartes.gouv.fr. Champs utiles : `code_insee`, `code_iris`, `nom_iris`.
+2. Exporter REF_ETAB de GriSco (XLSX ou CSV) avec `UAI`, `Type_etablissement`, `Réseau`, `Ouvert/fermé`, `CODE_IRIS`, `CODE_COLLEGE`.
+3. `python secteurs-iris.py secteurs-colleges-bretagne.geojson iris.geojson REF_ETAB.xlsx sortie.geojson`, puis remplacer `secteurs-colleges-bretagne.geojson` par `sortie.geojson`. Le rapport `sortie-rapport.csv` indique, IRIS par IRIS, le collège retenu et la méthode.
+
+Règles : chaque IRIS reçoit le collège le plus fréquent parmi ses écoles publiques ouvertes rattachées à un seul collège, plus tous les collèges d'une école rattachée à plusieurs collèges ; un IRIS sans école reçoit un seul collège, celui de l'IRIS voisin de plus longue frontière. Une commune non découpée en IRIS, ou sans école rattachée, va entière dans le secteur de chacun de ses collèges. Les limites extérieures des communes ne bougent pas.
 
 **Circonscriptions du 1er degré, départements, secteurs de collège d'après les écoles** : `outils/zonages/zonages.py` construit ces fichiers à partir des IRIS de l'IGN et d'un export de la table des établissements (voir `outils/zonages/README.md`). Le fichier `secteurs-colleges-grisco.geojson` qu'il produit s'utilise par l'option « Fichier : secteurs de collège ».
 
