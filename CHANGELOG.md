@@ -26,6 +26,14 @@ Les versions antérieures à 0.5.0 ont été développées avant la mise en dép
 
 ---
 
+## [0.9.8.1] — Points et zones des cartes de nouveau imprimés — 2026-12-16
+
+### Utilisateurs
+- *Corrigé* — **Impression des cartes** (carte seule ou page entière) : les points et les zones n'apparaissaient plus sur le papier depuis 0.9.7.7. L'export HTML n'était pas touché.
+
+### Développeurs
+- *Corrigé* — `ux-widget.css`, `@media print` : la règle `.block canvas { max-width: 100% }` (graphiques) réduisait à 0 px le canvas Leaflet, dont le volet n'a pas de largeur ; `.block .leaflet-container canvas { max-width: none }`.
+
 ## [0.9.8.0] — Taille des points selon une colonne, secteurs de collège sans zone partagée — 2026-12-16
 
 Palier 0.9.8 ; les livraisons 0.9.7.0 à 0.9.7.9 sont regroupées dans « 0.9.7 » ci-dessous.

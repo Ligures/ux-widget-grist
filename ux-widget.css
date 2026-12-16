@@ -1,4 +1,4 @@
-/* UX widget grist — feuilles de style (version 0.9.7.5).
+/* UX widget grist — feuilles de style (version 0.9.8.1).
    Mise en page (grille de 6 colonnes), blocs, tableaux, fiches, cartes, panneau de configuration, impression.
    Chargée par index.html ; ne contient aucune donnée. */
 @font-face {
@@ -2650,6 +2650,23 @@ html.printone .block.printme > .bb > .map-box {
   border: 1px solid var(--carte);
   box-shadow: 0 0 0 1px var(--bord);
 }
+/* légende des tailles de points (0.9.8.0) : cercles centrés dans une colonne de largeur fixe */
+.map-legend .sz {
+  display: flex;
+  align-items: center;
+}
+.map-legend .sz span {
+  display: inline-flex;
+  justify-content: center;
+  flex: 0 0 auto;
+  margin-right: 6px;
+}
+.map-legend .sz i {
+  margin: 0;
+  background: var(--bleu);
+  opacity: 0.6;
+  box-sizing: border-box;
+}
 .leaflet-tooltip.lbl {
   font-size: 11px;
   padding: 1px 5px;
@@ -3380,6 +3397,11 @@ html.printing #grid {
   /* graphiques : suivent la largeur du papier */
   .block canvas {
     max-width: 100% !important;
+  }
+  /* sauf le canvas des cartes (points et zones, 0.9.7.7) : son volet Leaflet n'a pas de largeur, la règle ci-dessus
+     le réduisait à 0 px et les points et zones disparaissaient à l'impression (0.9.8.1) */
+  .block .leaflet-container canvas {
+    max-width: none !important;
   }
   /* ni défilement interne, ni hauteur limitée, ni mise en page flex (blocs figés, très grands) */
   .block,
