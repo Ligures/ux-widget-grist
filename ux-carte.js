@@ -1,4 +1,4 @@
-/* UX widget grist — cartes (version 0.9.7.9). Développeur : Ligures. Licence MIT (voir LICENSE).
+/* UX widget grist — cartes (version 0.9.8.0). Développeur : Ligures. Licence MIT (voir LICENSE).
    Chargé à la demande par ux-widget.js (loadPart("carte")) quand la page contient une carte, ou à l'ouverture de la
    configuration. Partage l'espace global de ux-widget.js (objet S, esc, textOf…), qui doit être chargé avant.
    Contenu : conversions de coordonnées et codes communes ; contours (geo.api.gouv.fr, IRIS de l'IGN, fichiers
@@ -1002,6 +1002,19 @@ function mapCtlHtml(b) {
       : `<button type="button" class="mapbtn" data-mexport="${b.id}" title="Exporter la carte : fichier HTML interactif (zoom, étiquettes, infobulles), à ouvrir dans un navigateur" aria-label="Exporter la carte"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 19h16" /></svg></button>`;
   return `<span class="mapctl">${zone}${zone2}${pr}${ex}</span>`;
 }
+/* Taille des points selon une colonne (0.9.8.0) : rayons minimal et maximal, en pixels. */
+const SIZE_R = [4, 18];
+// sizeSteps — Trois valeurs pour la légende des tailles : le maximum, puis sa moitié et son dixième arrondis (1, 2, 5, 10…).
+function sizeSteps(max) {
+  const nice = (v) => {
+    if (v <= 0) return 0;
+    const p = 10 ** Math.floor(Math.log10(v)),
+      m = v / p;
+    return (m >= 7.5 ? 10 : m >= 3.5 ? 5 : m >= 1.5 ? 2 : 1) * p;
+  };
+  const top = Number.isInteger(max) || max >= 100 ? Math.round(max) : Math.round(max * 10) / 10;
+  return [...new Set([top, nice(max / 2), nice(max / 10)])].filter((v) => v > 0).sort((a, c) => c - a);
+}
 async function renderMap(info, rows, body, jobs, selId, b = {}) {
   // zonage choisi par l'utilisateur : remplace celui de la configuration (et ses couleurs propres à ce zonage)
   const uz = userZone(b.id);
@@ -1024,6 +1037,22 @@ async function renderMap(info, rows, body, jobs, selId, b = {}) {
   // 2ᵉ couleur (0.8.11.2) : colore les points dont la 1re colonne est vide, selon une autre colonne
   const colorC2 = colorC && b.mapColor2 ? cols.find((c) => c.colId === b.mapColor2) : null;
   const sumC = b.zoneColor === "sum" && b.zoneSum ? cols.find((c) => c.colId === b.zoneSum) : null;
+  /* taille des points (0.9.8.0) : la surface du point suit la valeur d'une colonne numérique. L'échelle est calculée
+     sur toutes les lignes de la table (et non sur les seuls points affichés), pour qu'un point garde sa taille quand
+     on filtre. Rayon de SIZE_R[0] (valeur vide, nulle ou négative) à SIZE_R[1] (valeur la plus haute). */
+  const sizeC = b.mapSize ? cols.find((c) => c.colId === b.mapSize) : null;
+  let sizeMax = 0;
+  if (sizeC)
+    for (const r of S.byId[info.tableId]?.values() || rows) {
+      const v = toNum(r[sizeC.colId]);
+      if (Number.isFinite(v) && v > sizeMax) sizeMax = v;
+    }
+  const sizeR = (v) =>
+    !sizeC
+      ? 6
+      : !(Number.isFinite(v) && v > 0 && sizeMax > 0)
+        ? SIZE_R[0]
+        : Math.sqrt(SIZE_R[0] ** 2 + (SIZE_R[1] ** 2 - SIZE_R[0] ** 2) * Math.min(1, v / sizeMax));
   const qpvRing = b.mapRing === "__qpv"; // contour calculé : situation par rapport aux QPV
   const qpvDist = Number(b.qpvDist ?? 300) || 0;
   const ringC = b.mapRing && !qpvRing ? cols.find((c) => c.colId === b.mapRing) : null; // contour du point, couleurs choisies
@@ -1058,6 +1087,7 @@ async function renderMap(info, rows, body, jobs, selId, b = {}) {
           cv2: colorC2 ? r[colorC2.colId] : null,
           rv: ringC ? r[ringC.colId] : null,
           sv: sumC ? toNum(r[sumC.colId]) : null,
+          sz: sizeC ? toNum(r[sizeC.colId]) : null,
           code: comC ? communeCode(comC, r[comC.colId]) : null,
           zc: Object.fromEntries(zcCols.map(([k, c]) => [k, textOf(c, parseJSON(c.widgetOptions), r[c.colId])])),
         }
@@ -1139,14 +1169,15 @@ async function renderMap(info, rows, body, jobs, selId, b = {}) {
       S.mapOf[b.id].tileLayer = L.tileLayer(spec.tiles, { attribution: spec.attribution, maxZoom: 19 }).addTo(map);
       const markers = new Map();
       // sans colonne de couleur : bleu, sélection en rouge ; avec : couleur de la valeur, sélection agrandie et cerclée de noir
-      const style0 = (on, fill) =>
+      // r : rayon du point (6 par défaut, ou selon « Taille selon ») ; le point sélectionné est agrandi
+      const style0 = (on, fill, r = 6) =>
         fill
           ? on
-            ? { radius: 9, color: "#161616", weight: 3, fillColor: fill, fillOpacity: 1 }
-            : { radius: 6, color: "#fff", weight: 1.5, fillColor: fill, fillOpacity: 0.9 }
+            ? { radius: r + 3, color: "#161616", weight: 3, fillColor: fill, fillOpacity: 1 }
+            : { radius: r, color: "#fff", weight: 1.5, fillColor: fill, fillOpacity: 0.9 }
           : on
-            ? { radius: 8, color: "#fff", weight: 2, fillColor: "#ce0500", fillOpacity: 1 }
-            : { radius: 6, color: "#fff", weight: 1.5, fillColor: BRAND.c, fillOpacity: 0.85 };
+            ? { radius: r + 2, color: "#fff", weight: 2, fillColor: "#ce0500", fillOpacity: 1 }
+            : { radius: r, color: "#fff", weight: 1.5, fillColor: BRAND.c, fillOpacity: sizeC ? 0.75 : 0.85 };
       // couleur visible d'un point (celle reprise par le cadre de son étiquette)
       const ptColor = (on, fill) => fill || (on ? "#ce0500" : BRAND.c);
       // contour du point : couleur de la règle de contour, sinon le liseré du cercle (noir si sélectionné et coloré, sinon blanc)
@@ -1158,14 +1189,17 @@ async function renderMap(info, rows, body, jobs, selId, b = {}) {
         el.style.setProperty("--tc2", c2 || "#fff"); // second liseré, à l'intérieur : couleur du contour du point
       };
       // contour coloré : cercle plus épais autour du point (sélection : point agrandi)
-      const style = (on, fill, rc) =>
+      const style = (on, fill, rc, r = 6) =>
         rc
-          ? { ...style0(on, fill), color: rc, weight: on ? 4 : 3, radius: on ? 10 : 7, opacity: 1 }
-          : style0(on, fill);
+          ? { ...style0(on, fill, r), color: rc, weight: on ? 4 : 3, radius: on ? r + 4 : r + 1, opacity: 1 }
+          : style0(on, fill, r);
+      // taille selon une colonne : les gros points sont dessinés d'abord, pour ne pas masquer les petits
+      for (const p of pts) p.r = sizeR(p.sz);
+      if (sizeC) pts.sort((a, c) => c.r - a.r);
       for (const p of pts) {
         p.fill = legend2 && noCv(p) ? legend2.colorOf(p.cv2) : legend ? legend.colorOf(p.cv) : null;
         p.ring = qpvRing ? (p.qpv ? (p.qpv.d ? QPV_NEAR : QPV_IN) : null) : ringOf(p.rv);
-        const m = L.circleMarker([p.lat, p.lng], { ...style(p.id === selId, p.fill, p.ring), renderer: rdr }).addTo(map);
+        const m = L.circleMarker([p.lat, p.lng], { ...style(p.id === selId, p.fill, p.ring, p.r), renderer: rdr }).addTo(map);
         // Leaflet interprète les étiquettes comme du HTML : HTML nettoyé (popup au clic, comme la carte native), sinon texte échappé
         const qx = p.qpv ? `<div class="qpvinfo">${esc(qpvText(p.qpv))}</div>` : ""; // (l'IRIS est indiqué au survol de la zone)
         // contenu préparé à la première ouverture seulement (0.9.7.8) : le HTML de chaque point n'est plus nettoyé
@@ -1209,13 +1243,14 @@ async function renderMap(info, rows, body, jobs, selId, b = {}) {
           if (hasRenderedDependents(info.secId)) scheduleRender();
           else
             for (const [id, mk] of markers) {
-              mk.setStyle(style(id === p.id, mk.fill, mk.ring));
+              mk.setStyle(style(id === p.id, mk.fill, mk.ring, mk.r));
               if (mk.getTooltip()) tipColor(mk.getTooltip(), ptColor(id === p.id, mk.fill), ptRing(id === p.id, mk.fill, mk.ring));
               if (id === p.id) mk.bringToFront();
             }
         });
         m.fill = p.fill;
         m.ring = p.ring;
+        m.r = p.r;
         markers.set(p.id, m);
       }
       const saved = S.mapViews[info.secId];
@@ -1255,7 +1290,8 @@ async function renderMap(info, rows, body, jobs, selId, b = {}) {
       const ringItems = qpvRing
         ? [[`Dans un QPV (${nQ})`, QPV_IN], ...(qpvDist ? [[`À moins de ${qpvDist} m (${nN})`, QPV_NEAR]] : [])]
         : (ring?.items || []).filter(([t]) => t !== "Autres");
-      if (legend?.items.length || legend2?.items.length || ringItems.length) {
+      const sizeItems = sizeC && sizeMax > 0 ? sizeSteps(sizeMax).map((v) => [v, sizeR(v)]) : [];
+      if (legend?.items.length || legend2?.items.length || ringItems.length || sizeItems.length) {
         const ctl = L.control({ position: "bottomleft" });
         ctl.onAdd = () => {
           const d = L.DomUtil.create("div", "map-legend");
@@ -1274,6 +1310,15 @@ async function renderMap(info, rows, body, jobs, selId, b = {}) {
                   .map(
                     ([t, c]) =>
                       `<div><i style="background:transparent;border:3px solid ${esc(c)};box-shadow:none"></i>${esc(t)}</div>`,
+                  )
+                  .join("")
+              : "") +
+            (sizeItems.length
+              ? `<b${legend?.items.length || legend2?.items.length || ringItems.length ? ' style="margin-top:4px"' : ""}>Taille : ${esc(sizeC.label || sizeC.colId)}</b>` +
+                sizeItems
+                  .map(
+                    ([v, r]) =>
+                      `<div class="sz"><span style="width:${2 * SIZE_R[1]}px"><i style="width:${(2 * r).toFixed(1)}px;height:${(2 * r).toFixed(1)}px"></i></span>${esc(v.toLocaleString("fr-FR"))}</div>`,
                   )
                   .join("")
               : "");
@@ -1566,6 +1611,7 @@ header h1{margin:0;font-size:17px;color:var(--b)}header p{margin:2px 0 0;font-si
 .map-legend{background:rgba(255,255,255,.92);padding:6px 8px;border-radius:4px;font-size:11px;line-height:1.5;max-height:180px;overflow:auto;box-shadow:0 1px 4px rgba(0,0,0,.2)}
 .map-legend b{display:block;margin-bottom:2px}
 .map-legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:-1px;border:1px solid #fff;box-shadow:0 0 0 1px #ddd}
+.map-legend .sz{display:flex;align-items:center}.map-legend .sz span{display:inline-flex;justify-content:center;margin-right:6px}.map-legend .sz i{margin:0;background:#9a9ab8;vertical-align:middle}
 .qpvinfo{margin-top:3px;font-size:11px;color:#ce0500;font-weight:700}
 </style></head><body>
 <header><h1></h1><p id="lines"></p></header><div id="map"></div>

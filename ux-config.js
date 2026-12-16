@@ -1,4 +1,4 @@
-/* UX widget grist — panneau de configuration ⚙ (version 0.9.7.9). Développeur : Ligures. Licence MIT (voir LICENSE).
+/* UX widget grist — panneau de configuration ⚙ (version 0.9.8.0). Développeur : Ligures. Licence MIT (voir LICENSE).
    Chargé à la demande par ux-widget.js (openConfig → loadPart("config")), après ux-carte.js dont il utilise les
    réglages de zonage. Partage l'espace global de ux-widget.js, qui doit être chargé avant.
    Contenu : brouillon de configuration (draft), réglages par bloc (renderConfig), couleurs des cartes et des
@@ -298,6 +298,16 @@ function renderConfig() {
     byLabel(
       (m.colsByTable.get(s.tableRef) || []).filter(
         (c) => !c.colId.startsWith("gristHelper_") && c.colId !== "manualSort",
+      ),
+    ).map((c) => [c.colId, esc(c.label || c.colId)]);
+  // colonnes numériques (taille des points, 0.9.8.0) ; la colonne déjà choisie reste proposée si son type a changé
+  const numColOpts = (s, cur) =>
+    byLabel(
+      (m.colsByTable.get(s.tableRef) || []).filter(
+        (c) =>
+          !c.colId.startsWith("gristHelper_") &&
+          c.colId !== "manualSort" &&
+          (["Numeric", "Int"].includes(String(c.type || "").split(":")[0]) || c.colId === cur),
       ),
     ).map((c) => [c.colId, esc(c.label || c.colId)]);
   const chosen =
@@ -603,6 +613,11 @@ ${
               "Pour les points dont la colonne « Couleur selon » est vide : couleur selon cette 2ᵉ colonne (teintes différentes, légende à part). Les autres points gardent la couleur de la 1re colonne.",
             )
           : "") +
+        L(
+          "Taille selon",
+          sel("mapSize", [["", "aucune (taille fixe)"], ...numColOpts(s, b.mapSize)], b.mapSize || ""),
+          "Fait varier la taille des points selon une colonne numérique (par exemple l'effectif) : la surface du point est proportionnelle à la valeur. L'échelle porte sur toutes les lignes de la table, un point garde donc sa taille quand on filtre. Valeur vide ou nulle : plus petite taille. Seules les colonnes de type Numérique ou Entier sont proposées.",
+        ) +
         `</div>` +
         `<div class="mgrp"><div class="mgrp-h" title="Cercle coloré autour des points, selon une colonne ou la situation en quartier prioritaire.">Contour des points</div>` +
         L(
@@ -1007,6 +1022,7 @@ $("#panel").addEventListener("change", (ev) => {
       "mapLabel",
       "mapColor",
       "mapColor2",
+      "mapSize",
       "mapRing",
       "qpvDist",
       "mapCommune",
