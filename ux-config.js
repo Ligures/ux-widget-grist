@@ -1,4 +1,4 @@
-/* UX widget grist — panneau de configuration ⚙ (version 0.9.8.1). Développeur : Ligures. Licence MIT (voir LICENSE).
+/* UX widget grist — panneau de configuration ⚙ (version 0.9.8.2). Développeur : Ligures. Licence MIT (voir LICENSE).
    Chargé à la demande par ux-widget.js (openConfig → loadPart("config")), après ux-carte.js dont il utilise les
    réglages de zonage. Partage l'espace global de ux-widget.js, qui doit être chargé avant.
    Contenu : brouillon de configuration (draft), réglages par bloc (renderConfig), couleurs des cartes et des
@@ -720,7 +720,7 @@ ${
             L(
               `Rattachement : ${Z.label.toLowerCase()}`,
               sel(Z.colKey, [["", "position des points"], ...colOpts(s)], b[Z.colKey] || ""),
-              `Comment relier chaque point à sa zone. « position des points » : la zone dont le contour contient le point. Une colonne : la zone dont le code est la valeur de la colonne (${{ legis: "ex. 2201 pour la 1re circonscription des Côtes-d'Armor", college: "UAI du collège", circo: "UAI de la circonscription", dep: "numéro du département, ex. 29" }[k] || "code de la zone"}) ; c'est le choix à faire quand vos données font foi, par exemple pour une commune partagée entre deux zones.`,
+              `Comment relier chaque point à sa zone. « position des points » : la zone dont le contour contient le point. Une colonne : la zone dont le code est la valeur de la colonne (${{ legis: "ex. 22001 pour la 1re circonscription des Côtes-d'Armor", college: "UAI du collège", circo: "UAI de la circonscription", dep: "numéro du département, ex. 29" }[k] || "code de la zone"}) ; c'est le choix à faire quand vos données font foi, par exemple pour une commune partagée entre deux zones. Une cellule qui contient plusieurs codes (référence multiple, ou codes séparés par des virgules) rattache le point à chacune de ces zones.`,
             ) +
             L(
               `Fichier : ${Z.label.toLowerCase()}`,

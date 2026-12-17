@@ -1,4 +1,4 @@
-/* UX widget grist — cartes (version 0.9.8.1). Développeur : Ligures. Licence MIT (voir LICENSE).
+/* UX widget grist — cartes (version 0.9.8.2). Développeur : Ligures. Licence MIT (voir LICENSE).
    Chargé à la demande par ux-widget.js (loadPart("carte")) quand la page contient une carte, ou à l'ouverture de la
    configuration. Partage l'espace global de ux-widget.js (objet S, esc, textOf…), qui doit être chargé avant.
    Contenu : conversions de coordonnées et codes communes ; contours (geo.api.gouv.fr, IRIS de l'IGN, fichiers
@@ -674,13 +674,17 @@ async function drawZones(map, pts, comC, keepView, b, sumC, opt = {}) {
         zones.get(g).pts.push(...(byCode.get(c) || []));
       }
     } else if (fileZ) {
-      // zones des points : par la colonne de code choisie (ex. 2201), sinon par position (point dans le polygone,
-      // après le rectangle englobant)
+      // zones des points : par la colonne de code choisie (ex. 22001), sinon par position (point dans le polygone,
+      // après le rectangle englobant). La colonne peut contenir plusieurs codes (référence multiple, liste de choix, ou
+      // codes séparés par « , » ou « ; ») : le point est alors rattaché à chacune de ces zones (0.9.8.2)
       const byCol = !!b[fileZ.colKey];
       const norm = (v) => String(v ?? "").trim().toUpperCase().replace(/^0+(?=\w)/, "");
+      const keysOf = new Map(
+        byCol ? pts.map((p) => [p, new Set(String(p.zc?.[mode] ?? "").split(/[,;]/).map(norm).filter(Boolean))]) : [],
+      );
       for (const c of fileFeats) {
         const inside = byCol
-          ? pts.filter((p) => norm(p.zc?.[mode]) === norm(c.key))
+          ? pts.filter((p) => keysOf.get(p).has(norm(c.key)))
           : pts
               .filter((p) => p.lng >= c.bb[0] && p.lng <= c.bb[2] && p.lat >= c.bb[1] && p.lat <= c.bb[3])
               .filter((p) => inGeom(c.f.geometry, p.lng, p.lat));

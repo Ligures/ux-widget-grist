@@ -26,6 +26,17 @@ Les versions antérieures à 0.5.0 ont été développées avant la mise en dép
 
 ---
 
+## [0.9.8.2] — Rattachement par colonne : plusieurs codes par point — 2026-12-16
+
+### Utilisateurs
+- *Corrigé* — **Cartes, zonages par fichier** (circonscriptions législatives, circonscriptions du 1er degré, secteurs de collège, départements) rattachés par une colonne : un point dont la cellule contient plusieurs codes (commune partagée entre deux circonscriptions, école rattachée à deux collèges…) n'était rattaché à aucune zone. Il est maintenant rattaché, et compté, dans chacune.
+
+### Administrateurs
+- *Amélioré* — Aide du réglage « Rattachement » : l'exemple des circonscriptions législatives passe à 5 caractères (`22001`), comme le fichier `circonscriptions-bretagne.geojson` déposé le 16/12. La colonne peut être une référence multiple, une liste de choix, ou du texte avec des codes séparés par « , » ou « ; ».
+
+### Développeurs
+- *Amélioré* — `drawZones`, zonage par fichier avec `b[fileZ.colKey]` : la valeur (`p.zc[mode]`, texte de `textOf`) est découpée sur `,` et `;`, chaque code normalisé (`norm`) ; un point appartient à toutes les zones de ses codes (`keysOf`).
+
 ## [0.9.8.1] — Points et zones des cartes de nouveau imprimés — 2026-12-16
 
 ### Utilisateurs
