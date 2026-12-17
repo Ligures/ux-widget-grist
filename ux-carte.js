@@ -1,4 +1,4 @@
-/* UX widget grist — cartes (version 0.9.8.3). Développeur : Ligures. Licence MIT (voir LICENSE).
+/* UX widget grist — cartes (version 0.9.8.4). Développeur : Ligures. Licence MIT (voir LICENSE).
    Chargé à la demande par ux-widget.js (loadPart("carte")) quand la page contient une carte, ou à l'ouverture de la
    configuration. Partage l'espace global de ux-widget.js (objet S, esc, textOf…), qui doit être chargé avant.
    Contenu : conversions de coordonnées et codes communes ; contours (geo.api.gouv.fr, IRIS de l'IGN, fichiers
@@ -369,6 +369,44 @@ function fetchIris(codes) {
 }
 // polysOf — Liste des polygones d'une géométrie Polygon ou MultiPolygon.
 const polysOf = (g) => (g.type === "Polygon" ? [g.coordinates] : g.type === "MultiPolygon" ? g.coordinates : []);
+// zoneLabelPart — Plus grande partie d'une zone (anneau extérieur) : son centre de gravité c ([lat, lng]) et son
+//   rectangle englobant b ([[sud, ouest], [nord, est]]), pour y écrire le nom de la zone (0.9.8.4).
+function zoneLabelPart(g) {
+  let best = null;
+  for (const poly of polysOf(g)) {
+    const ring = poly[0];
+    if (!ring || ring.length < 3) continue;
+    let a = 0,
+      cx = 0,
+      cy = 0;
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      const k = ring[j][0] * ring[i][1] - ring[i][0] * ring[j][1];
+      a += k;
+      cx += (ring[j][0] + ring[i][0]) * k;
+      cy += (ring[j][1] + ring[i][1]) * k;
+    }
+    if (!a || (best && Math.abs(a) <= best.a)) continue;
+    const xs = ring.map((p) => p[0]),
+      ys = ring.map((p) => p[1]);
+    best = { a: Math.abs(a), c: [cy / (3 * a), cx / (3 * a)], b: [[Math.min(...ys), Math.min(...xs)], [Math.max(...ys), Math.max(...xs)]] };
+  }
+  return best;
+}
+// fitZoneLabels — Masque les noms plus larges (ou plus hauts) que leur zone à l'écran ; relancé à chaque zoom. Aussi
+//   copiée dans l'export.
+function fitZoneLabels(map, list) {
+  for (const m of list) {
+    const el = m.getElement?.(),
+      sp = el?.firstChild;
+    if (!sp) continue;
+    const b = m.options.uxBox,
+      p1 = map.latLngToContainerPoint(b[1]),
+      p2 = map.latLngToContainerPoint(b[0]);
+    const w = Math.abs(p2.x - p1.x),
+      h = Math.abs(p2.y - p1.y);
+    sp.style.visibility = sp.offsetWidth <= w * 0.9 && sp.offsetHeight <= h * 0.8 ? "" : "hidden";
+  }
+}
 // dissolve — Fusion rapide (0.9.4.17) de polygones jointifs (communes d'un EPCI ou d'un regroupement) : les côtés communs à deux
 //   polygones (mêmes sommets, contours d'une même source) s'annulent, les côtés restants sont enchaînés en anneaux.
 //   Résultat : un Polygon à plusieurs anneaux, rempli en pair-impair (règle de Leaflet) ; null si l'enchaînement échoue.
@@ -895,7 +933,40 @@ async function drawZones(map, pts, comC, keepView, b, sumC, opt = {}) {
           onEachFeature: (f, l) => l.bindTooltip(`<b>${esc(f.properties.name)}</b>`, { sticky: true }),
         },
       ).addTo(map);
-    map._uxStack?.(outline ? "zones2" : "zones", [layer, hover]);
+    // second zonage : liseré blanc sous les pointillés (0.9.8.4), pour qu'ils restent visibles sur les contours colorés
+    // du zonage principal, qu'ils recouvrent
+    const halo = outline
+      ? L.geoJSON(
+          { type: "FeatureCollection", features: feats.map((f) => ({ ...f, geometry: { type: "MultiLineString", coordinates: polysOf(f.geometry).flat() } })) },
+          { pane: "zones2", renderer: map._uxRdr, interactive: false, style: { color: "#fff", weight: mode === "iris" ? 2.5 : 3, opacity: 0.9, fill: false, uxHalo: true } },
+        ).addTo(map)
+      : null;
+    map._uxStack?.(outline ? "zones2" : "zones", [layer, hover, halo]);
+    // nom écrit dans la zone (0.9.8.4) : au centre de la plus grande partie de chaque zone du zonage principal
+    if (!outline && b.zoneNames === "inside") {
+      if (!map.getPane("zlabels")) {
+        const pn = map.createPane("zlabels");
+        pn.style.zIndex = 450; // au-dessus du canvas des zones et des points, sous les infobulles ; ne capte pas la souris
+        pn.style.pointerEvents = "none";
+      }
+      const list = [];
+      for (const f of feats) {
+        const part = zoneLabelPart(f.geometry);
+        if (!part) continue;
+        const m = L.marker(part.c, {
+          pane: "zlabels",
+          interactive: false,
+          keyboard: false,
+          uxLabel: f.properties.name,
+          uxBox: part.b,
+          icon: L.divIcon({ className: "zlbl", html: `<span>${esc(f.properties.name)}</span>`, iconSize: [0, 0] }),
+        }).addTo(map);
+        list.push(m);
+      }
+      const fit = () => fitZoneLabels(map, list);
+      map.on("zoomend", fit);
+      map.whenReady(() => setTimeout(fit, 0));
+    }
     // cadrage : points + zones (IRIS compris depuis 0.9.4.24 : tous les quartiers dessinés sont visibles à l'ouverture)
     if (feats.length) map._uxExtend?.(layer.getBounds(), keepView);
     if (scale?.items.length && !outline) {
@@ -1015,8 +1086,76 @@ function mapCtlHtml(b) {
       : `<button type="button" class="mapbtn" data-mexport="${b.id}" title="Exporter la carte : fichier HTML interactif (zoom, étiquettes, infobulles), à ouvrir dans un navigateur" aria-label="Exporter la carte"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 19h16" /></svg></button>`;
   return `<span class="mapctl">${zone}${zone2}${pr}${ex}</span>`;
 }
-/* Taille des points selon une colonne (0.9.8.0) : rayons minimal et maximal, en pixels. */
+/* Taille des points selon une colonne (0.9.8.0) : rayons minimal et maximal, en pixels ; SIZE_GEN : rayon d'un point
+   dont la colonne de taille est vide (0.9.8.4), plus grand que le minimum pour ne pas le confondre avec une petite valeur. */
 const SIZE_R = [4, 18];
+const SIZE_GEN = 7;
+/* Forme des points selon une colonne (0.9.8.4) : une forme par valeur, les plus fréquentes d'abord ; au-delà, et pour
+   les cellules vides, une croix (« Autres »). Les formes ont à peu près la surface du cercle de même rayon. */
+const SHAPES = ["circle", "square", "triangle", "diamond", "star", "triangleDown"];
+const SHAPE_OTHER = "cross";
+// drawShape — Trace une forme de « rayon » r centrée en (x, y) dans un contexte canvas (aussi copiée dans l'export).
+function drawShape(ctx, s, x, y, r) {
+  const P = (pts) => {
+    ctx.moveTo(x + pts[0][0], y + pts[0][1]);
+    for (const [a, b] of pts.slice(1)) ctx.lineTo(x + a, y + b);
+    ctx.closePath();
+  };
+  const reg = (n, R, rot) => Array.from({ length: n }, (_, i) => [R * Math.cos(rot + (i * 2 * Math.PI) / n), R * Math.sin(rot + (i * 2 * Math.PI) / n)]);
+  if (s === "square") {
+    const h = r * 0.89;
+    P([[-h, -h], [h, -h], [h, h], [-h, h]]);
+  } else if (s === "triangle") P(reg(3, r * 1.45, -Math.PI / 2));
+  else if (s === "triangleDown") P(reg(3, r * 1.45, Math.PI / 2));
+  else if (s === "diamond") P(reg(4, r * 1.25, -Math.PI / 2));
+  else if (s === "star")
+    P(Array.from({ length: 10 }, (_, i) => {
+      const t = -Math.PI / 2 + (i * Math.PI) / 5,
+        R = i % 2 ? r * 0.62 : r * 1.45;
+      return [R * Math.cos(t), R * Math.sin(t)];
+    }));
+  else if (s === "cross") {
+    const a = r * 0.4,
+      b = r * 1.2;
+    P([[-a, -b], [a, -b], [a, -a], [b, -a], [b, a], [a, a], [a, b], [-a, b], [-a, a], [-b, a], [-b, -a], [-a, -a]]);
+  } else ctx.arc(x, y, r, 0, Math.PI * 2);
+}
+// shapeMarker — Point de la carte : cercle Leaflet, ou forme (options.shape) dessinée dans le canvas ; le survol et le clic
+// gardent la zone circulaire du point. Aussi copiée dans l'export.
+function shapeMarker(ll, o) {
+  if (!o.shape || o.shape === "circle") return L.circleMarker(ll, o);
+  L.UxShape ??= L.CircleMarker.extend({
+    _updateBounds() {
+      L.CircleMarker.prototype._updateBounds.call(this);
+      const e = this._radius * 0.5; // pointes de l'étoile et des triangles : redessinées entières
+      if (this._pxBounds) this._pxBounds = L.bounds(this._pxBounds.min.subtract([e, e]), this._pxBounds.max.add([e, e]));
+    },
+    _updatePath() {
+      const R = this._renderer;
+      if (!R._ctx) return L.CircleMarker.prototype._updatePath.call(this);
+      if (!R._drawing || this._empty()) return;
+      const p = this._point;
+      R._ctx.beginPath();
+      drawShape(R._ctx, this.options.shape, p.x, p.y, Math.max(this._radius, 1));
+      R._fillStroke(R._ctx, this);
+    },
+  });
+  return new L.UxShape(ll, o);
+}
+// shapeIcon — Petite image SVG d'une forme, pour les légendes.
+function shapeIcon(s, r = 6, fill = "#6a6a8a") {
+  const w = Math.ceil(r * 3.2),
+    c = w / 2;
+  let d = "";
+  const ctx = {
+    moveTo: (x, y) => (d += `M${x.toFixed(1)} ${y.toFixed(1)}`),
+    lineTo: (x, y) => (d += `L${x.toFixed(1)} ${y.toFixed(1)}`),
+    closePath: () => (d += "Z"),
+    arc: (x, y, rr) => (d += `M${(x - rr).toFixed(1)} ${y}a${rr} ${rr} 0 1 0 ${2 * rr} 0a${rr} ${rr} 0 1 0 ${-2 * rr} 0Z`),
+  };
+  drawShape(ctx, s, c, c, r);
+  return `<svg width="${w}" height="${w}" viewBox="0 0 ${w} ${w}" aria-hidden="true"><path d="${d}" fill="${fill}" stroke="#fff" stroke-width="1"/></svg>`;
+}
 // sizeSteps — Trois valeurs pour la légende des tailles : le maximum, puis sa moitié et son dixième arrondis (1, 2, 5, 10…).
 function sizeSteps(max) {
   const nice = (v) => {
@@ -1054,6 +1193,9 @@ async function renderMap(info, rows, body, jobs, selId, b = {}) {
      sur toutes les lignes de la table (et non sur les seuls points affichés), pour qu'un point garde sa taille quand
      on filtre. Rayon de SIZE_R[0] (valeur vide, nulle ou négative) à SIZE_R[1] (valeur la plus haute). */
   const sizeC = b.mapSize ? cols.find((c) => c.colId === b.mapSize) : null;
+  // forme des points selon une colonne (0.9.8.4)
+  const shapeC = b.mapShape ? cols.find((c) => c.colId === b.mapShape) : null;
+  const shapeO = shapeC ? parseJSON(shapeC.widgetOptions) : null;
   let sizeMax = 0;
   if (sizeC)
     for (const r of S.byId[info.tableId]?.values() || rows) {
@@ -1063,7 +1205,9 @@ async function renderMap(info, rows, body, jobs, selId, b = {}) {
   const sizeR = (v) =>
     !sizeC
       ? 6
-      : !(Number.isFinite(v) && v > 0 && sizeMax > 0)
+      : v === null || v === undefined || Number.isNaN(v)
+        ? SIZE_GEN // cellule vide : taille générique (0.9.8.4), absente de la légende
+        : !(Number.isFinite(v) && v > 0 && sizeMax > 0)
         ? SIZE_R[0]
         : Math.sqrt(SIZE_R[0] ** 2 + (SIZE_R[1] ** 2 - SIZE_R[0] ** 2) * Math.min(1, v / sizeMax));
   const qpvRing = b.mapRing === "__qpv"; // contour calculé : situation par rapport aux QPV
@@ -1101,6 +1245,7 @@ async function renderMap(info, rows, body, jobs, selId, b = {}) {
           rv: ringC ? r[ringC.colId] : null,
           sv: sumC ? toNum(r[sumC.colId]) : null,
           sz: sizeC ? toNum(r[sizeC.colId]) : null,
+          shv: shapeC ? (isEmpty(r[shapeC.colId]) || isErr(r[shapeC.colId]) ? "" : textOf(shapeC, shapeO, r[shapeC.colId])) : null,
           code: comC ? communeCode(comC, r[comC.colId]) : null,
           zc: Object.fromEntries(zcCols.map(([k, c]) => [k, textOf(c, parseJSON(c.widgetOptions), r[c.colId])])),
         }
@@ -1208,11 +1353,22 @@ async function renderMap(info, rows, body, jobs, selId, b = {}) {
           : style0(on, fill, r);
       // taille selon une colonne : les gros points sont dessinés d'abord, pour ne pas masquer les petits
       for (const p of pts) p.r = sizeR(p.sz);
+      // formes : les valeurs les plus fréquentes reçoivent les premières formes ; le reste et les cellules vides, la croix
+      const shapeOf = new Map();
+      if (shapeC) {
+        const n = new Map();
+        for (const p of pts) if (p.shv) n.set(p.shv, (n.get(p.shv) || 0) + 1);
+        [...n]
+          .sort((a, c) => c[1] - a[1] || COLL.compare(a[0], c[0]))
+          .slice(0, SHAPES.length)
+          .forEach(([v], i) => shapeOf.set(v, SHAPES[i]));
+        for (const p of pts) p.shape = shapeOf.get(p.shv) || SHAPE_OTHER;
+      }
       if (sizeC) pts.sort((a, c) => c.r - a.r);
       for (const p of pts) {
         p.fill = legend2 && noCv(p) ? legend2.colorOf(p.cv2) : legend ? legend.colorOf(p.cv) : null;
         p.ring = qpvRing ? (p.qpv ? (p.qpv.d ? QPV_NEAR : QPV_IN) : null) : ringOf(p.rv);
-        const m = L.circleMarker([p.lat, p.lng], { ...style(p.id === selId, p.fill, p.ring, p.r), renderer: rdr }).addTo(map);
+        const m = shapeMarker([p.lat, p.lng], { ...style(p.id === selId, p.fill, p.ring, p.r), shape: p.shape, renderer: rdr }).addTo(map);
         // Leaflet interprète les étiquettes comme du HTML : HTML nettoyé (popup au clic, comme la carte native), sinon texte échappé
         const qx = p.qpv ? `<div class="qpvinfo">${esc(qpvText(p.qpv))}</div>` : ""; // (l'IRIS est indiqué au survol de la zone)
         // contenu préparé à la première ouverture seulement (0.9.7.8) : le HTML de chaque point n'est plus nettoyé
@@ -1304,7 +1460,10 @@ async function renderMap(info, rows, body, jobs, selId, b = {}) {
         ? [[`Dans un QPV (${nQ})`, QPV_IN], ...(qpvDist ? [[`À moins de ${qpvDist} m (${nN})`, QPV_NEAR]] : [])]
         : (ring?.items || []).filter(([t]) => t !== "Autres");
       const sizeItems = sizeC && sizeMax > 0 ? sizeSteps(sizeMax).map((v) => [v, sizeR(v)]) : [];
-      if (legend?.items.length || legend2?.items.length || ringItems.length || sizeItems.length) {
+      const shapeItems = shapeC
+        ? [...shapeOf].map(([v, sh]) => [v, sh]).concat(pts.some((p) => p.shape === SHAPE_OTHER) ? [["Autres", SHAPE_OTHER]] : [])
+        : [];
+      if (legend?.items.length || legend2?.items.length || ringItems.length || sizeItems.length || shapeItems.length) {
         const ctl = L.control({ position: "bottomleft" });
         ctl.onAdd = () => {
           const d = L.DomUtil.create("div", "map-legend");
@@ -1334,6 +1493,10 @@ async function renderMap(info, rows, body, jobs, selId, b = {}) {
                       `<div class="sz"><span style="width:${2 * SIZE_R[1]}px"><i style="width:${(2 * r).toFixed(1)}px;height:${(2 * r).toFixed(1)}px"></i></span>${esc(v.toLocaleString("fr-FR"))}</div>`,
                   )
                   .join("")
+              : "") +
+            (shapeItems.length
+              ? `<b${legend?.items.length || legend2?.items.length || ringItems.length || sizeItems.length ? ' style="margin-top:4px"' : ""}>Forme : ${esc(shapeC.label || shapeC.colId)}</b>` +
+                shapeItems.map(([v, sh]) => `<div class="shp">${shapeIcon(sh)}${esc(v)}</div>`).join("")
               : "");
           L.DomEvent.disableScrollPropagation(d);
           return d;
@@ -1576,12 +1739,17 @@ function exportMap(id) {
   const layers = [];
   map.eachLayer((l) => {
     if (l instanceof L.TileLayer || l instanceof L.LayerGroup) return;
+    if (l instanceof L.Marker && l.options.uxLabel !== undefined) {
+      const ll = l.getLatLng();
+      layers.push({ k: "z", ll: [ll.lat, ll.lng], n: l.options.uxLabel, b: l.options.uxBox });
+      return;
+    }
     if (l instanceof L.CircleMarker) {
       const ll = l.getLatLng();
-      layers.push({ k: "c", ll: [ll.lat, ll.lng], r: l.getRadius(), s: sty(l.options), t: tipOf(l), p: popOf(l), tc: l._uxTc?.() || null });
+      layers.push({ k: "c", ll: [ll.lat, ll.lng], r: l.getRadius(), sh: l.options.shape || null, s: sty(l.options), t: tipOf(l), p: popOf(l), tc: l._uxTc?.() || null });
     } else if (l instanceof L.Path && l.toGeoJSON) {
       const g = l.toGeoJSON();
-      if (g?.geometry) layers.push({ k: "g", g: g.geometry, s: sty(l.options), t: tipOf(l), p: popOf(l) });
+      if (g?.geometry) layers.push({ k: "g", g: g.geometry, h: !!l.options.uxHalo, s: sty(l.options), t: tipOf(l), p: popOf(l) });
     }
   });
   const std = ["mapPane", "tilePane", "overlayPane", "shadowPane", "markerPane", "tooltipPane", "popupPane"];
@@ -1596,7 +1764,9 @@ function exportMap(id) {
   const head = mapPrintHead(id);
   const bd = map.getBounds(); // zone visible à l'écran, retrouvée quelle que soit la taille de la fenêtre
   // points au-dessus des zones (ordre de création différent dans le widget, où les zones ont leur propre volet)
-  layers.sort((a, z) => (a.k === "c") - (z.k === "c"));
+  // liseré blanc du second zonage sous ses pointillés (0.9.8.4)
+  const rank = (x) => (x.k === "c" ? 2 : x.h ? 0 : 1);
+  layers.sort((a, z) => rank(a) - rank(z));
   // fond OpenStreetMap : ses serveurs refusent un fichier ouvert depuis le poste (« Access blocked ») ;
   // l'export prend alors le Plan IGN de la Géoplateforme, sans clé ni restriction
   const osm = /tile\.openstreetmap\.org/.test(m.tiles || "");
@@ -1625,6 +1795,8 @@ header h1{margin:0;font-size:17px;color:var(--b)}header p{margin:2px 0 0;font-si
 .map-legend b{display:block;margin-bottom:2px}
 .map-legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:-1px;border:1px solid #fff;box-shadow:0 0 0 1px #ddd}
 .map-legend .sz{display:flex;align-items:center}.map-legend .sz span{display:inline-flex;justify-content:center;margin-right:6px}.map-legend .sz i{margin:0;background:#9a9ab8;vertical-align:middle}
+.map-legend .shp{display:flex;align-items:center}.map-legend .shp svg{margin-right:4px;flex:0 0 auto}
+.zlbl{background:none;border:none}.zlbl span{display:inline-block;transform:translate(-50%,-50%);white-space:nowrap;font:700 11px/1.2 Arial,sans-serif;color:#1e1e1e;text-shadow:0 0 2px #fff,0 0 2px #fff,0 0 3px #fff,0 0 4px #fff;pointer-events:none}
 .qpvinfo{margin-top:3px;font-size:11px;color:#ce0500;font-weight:700}
 </style></head><body>
 <header><h1></h1><p id="lines"></p></header><div id="map"></div>
@@ -1633,6 +1805,8 @@ header h1{margin:0;font-size:17px;color:var(--b)}header p{margin:2px 0 0;font-si
 <script>
 // Carte exportée depuis UX widget grist — données figées au moment de l'export.
 const D = JSON.parse(document.getElementById("data").textContent);
+${drawShape.toString()}
+${shapeMarker.toString()}
 document.documentElement.style.setProperty("--b", D.brand);
 document.querySelector("header h1").textContent = D.title;
 document.getElementById("lines").textContent = [...D.lines, "Exportée le " + D.date].join(" · ");
@@ -1640,8 +1814,16 @@ const map = L.map("map", { zoomSnap: 0.25, zoomDelta: 0.5, wheelPxPerZoomLevel: 
 L.tileLayer(D.tiles, { attribution: D.attribution, maxZoom: 19 }).addTo(map);
 for (const [n, z, pe] of D.panes) { const p = map.createPane(n); if (z) p.style.zIndex = z; if (pe) p.style.pointerEvents = pe; }
 let bad = 0;
+const zl = [], cv = L.canvas({ padding: 0.5 }); // points en canvas : les formes (carré, triangle…) y sont dessinées
+${fitZoneLabels.toString()}
 for (const x of D.layers) try {
-  const l = x.k === "c" ? L.circleMarker(x.ll, { ...x.s, radius: x.r }) : L.geoJSON(x.g, { style: x.s, pane: x.s.pane || "overlayPane" });
+  if (x.k === "z") {
+    const sp = document.createElement("span");
+    sp.textContent = x.n;
+    zl.push(L.marker(x.ll, { pane: "zlabels", interactive: false, keyboard: false, uxBox: x.b, icon: L.divIcon({ className: "zlbl", html: sp.outerHTML, iconSize: [0, 0] }) }).addTo(map));
+    continue;
+  }
+  const l = x.k === "c" ? shapeMarker(x.ll, { ...x.s, radius: x.r, shape: x.sh, renderer: cv }) : L.geoJSON(x.g, { style: x.s, pane: x.s.pane || "overlayPane" });
   if (x.t && x.t.c) l.bindTooltip(x.t.c, { permanent: x.t.p, direction: x.t.d || "auto", sticky: x.t.s, offset: x.t.o || [0, 0], className: (x.t.cl + (x.tc ? " uxp" : "")).trim() });
   if (x.p && x.p.c) l.bindPopup(x.p.c, { maxWidth: x.p.w || 420, className: x.tc ? "uxp" : "" });
   if (x.tc) {
@@ -1652,6 +1834,7 @@ for (const x of D.layers) try {
   if (x.tc && l.isTooltipOpen && l.isTooltipOpen()) l.getTooltip().getElement()?.style.setProperty("--tc", x.tc[0]);
 } catch (e) { bad++; }
 if (bad) console.warn(bad + " élément(s) de la carte n'ont pas pu être affichés");
+if (zl.length) { map.on("zoomend", () => fitZoneLabels(map, zl)); setTimeout(() => fitZoneLabels(map, zl), 0); }
 for (const [pos, h] of D.legends) {
   const c = L.control({ position: pos });
   c.onAdd = () => { const d = L.DomUtil.create("div", "map-legend"); d.innerHTML = h; L.DomEvent.disableScrollPropagation(d); return d; };

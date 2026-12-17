@@ -1,4 +1,4 @@
-/* UX widget grist — panneau de configuration ⚙ (version 0.9.8.3). Développeur : Ligures. Licence MIT (voir LICENSE).
+/* UX widget grist — panneau de configuration ⚙ (version 0.9.8.4). Développeur : Ligures. Licence MIT (voir LICENSE).
    Chargé à la demande par ux-widget.js (openConfig → loadPart("config")), après ux-carte.js dont il utilise les
    réglages de zonage. Partage l'espace global de ux-widget.js, qui doit être chargé avant.
    Contenu : brouillon de configuration (draft), réglages par bloc (renderConfig), couleurs des cartes et des
@@ -616,7 +616,12 @@ ${
         L(
           "Taille selon",
           sel("mapSize", [["", "aucune (taille fixe)"], ...numColOpts(s, b.mapSize)], b.mapSize || ""),
-          "Fait varier la taille des points selon une colonne numérique (par exemple l'effectif) : la surface du point est proportionnelle à la valeur. L'échelle porte sur toutes les lignes de la table, un point garde donc sa taille quand on filtre. Valeur vide ou nulle : plus petite taille. Seules les colonnes de type Numérique ou Entier sont proposées.",
+          "Fait varier la taille des points selon une colonne numérique (par exemple l'effectif) : la surface du point est proportionnelle à la valeur. L'échelle porte sur toutes les lignes de la table, un point garde donc sa taille quand on filtre. Valeur nulle : plus petite taille ; cellule vide : taille générique, un peu plus grande. Seules les colonnes de type Numérique ou Entier sont proposées.",
+        ) +
+        L(
+          "Forme selon",
+          sel("mapShape", [["", "aucune (cercles)"], ...colOpts(s)], b.mapShape || ""),
+          "Donne une forme différente aux points selon la valeur d'une colonne : cercle, carré, triangle, losange, étoile, triangle pointe en bas, pour les 6 valeurs les plus fréquentes ; les autres valeurs et les cellules vides ont une croix (« Autres »). Se cumule avec la couleur, le contour et la taille.",
         ) +
         `</div>` +
         `<div class="mgrp"><div class="mgrp-h" title="Cercle coloré autour des points, selon une colonne ou la situation en quartier prioritaire.">Contour des points</div>` +
@@ -713,6 +718,20 @@ ${
                   "Zonage dont le nom s'affiche quand on survole la carte. « second zonage » : son nom s'affiche partout à l'intérieur de ses contours, et le zonage principal n'a plus d'étiquette.",
                 )
               : "")
+          : "") +
+        (zoneMode(b)
+          ? L(
+              "Nom des zones",
+              sel(
+                "zoneNames",
+                [
+                  ["", "au survol"],
+                  ["inside", "dans la zone"],
+                ],
+                b.zoneNames || "",
+              ),
+              "« dans la zone » : le nom de chaque zone du zonage principal est écrit en permanence en son centre. Un nom plus large que sa zone à l'écran est masqué, et réapparaît quand on zoome. Le survol garde le détail de la zone (nombre de points, valeur).",
+            )
           : "") +
         Object.entries(FILE_ZONES)
           .filter(([k]) => [zoneMode(b), zoneMode(b) ? b.mapZone2 : ""].includes(k))
@@ -1023,12 +1042,14 @@ $("#panel").addEventListener("change", (ev) => {
       "mapColor",
       "mapColor2",
       "mapSize",
+      "mapShape",
       "mapRing",
       "qpvDist",
       "mapCommune",
       "mapZone",
       "mapZone2",
       "zoneHover",
+      "zoneNames",
       "legisCol",
       "irisCol",
       "collegeCol",

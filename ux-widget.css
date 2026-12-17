@@ -1,4 +1,4 @@
-/* UX widget grist — feuilles de style (version 0.9.8.3).
+/* UX widget grist — feuilles de style (version 0.9.8.4).
    Mise en page (grille de 6 colonnes), blocs, tableaux, fiches, cartes, panneau de configuration, impression.
    Chargée par index.html ; ne contient aucune donnée. */
 @font-face {
@@ -2666,6 +2666,29 @@ html.printone .block.printme > .bb > .map-box {
   background: var(--bleu);
   opacity: 0.6;
   box-sizing: border-box;
+}
+/* légende des formes de points (0.9.8.4) */
+.map-legend .shp {
+  display: flex;
+  align-items: center;
+}
+.map-legend .shp svg {
+  margin-right: 4px;
+  flex: 0 0 auto;
+}
+/* nom écrit dans la zone (0.9.8.4) : petit texte à halo blanc, ne capte pas la souris */
+.zlbl {
+  background: none;
+  border: none;
+}
+.zlbl span {
+  display: inline-block;
+  transform: translate(-50%, -50%);
+  white-space: nowrap;
+  font: 700 11px/1.2 Arial, sans-serif;
+  color: #1e1e1e;
+  text-shadow: 0 0 2px #fff, 0 0 2px #fff, 0 0 3px #fff, 0 0 4px #fff;
+  pointer-events: none;
 }
 .leaflet-tooltip.lbl {
   font-size: 11px;

@@ -26,6 +26,22 @@ Les versions antérieures à 0.5.0 ont été développées avant la mise en dép
 
 ---
 
+## [0.9.8.4] — Formes des points, noms dans les zones, second zonage au premier plan — 2026-12-17
+
+### Utilisateurs
+- *Nouveau* — **Cartes : forme des points selon une colonne** (cercle, carré, triangle, losange, étoile, triangle pointe en bas ; croix pour les autres valeurs et les cellules vides), avec sa légende. Conservée à l'impression et à l'export.
+- *Nouveau* — **Nom des zones écrit dans la zone**, au choix de l'administrateur ; un nom trop large pour sa zone à l'écran est masqué et réapparaît au zoom.
+- *Amélioré* — **Second zonage** : ses pointillés, soulignés de blanc, restent visibles sur les contours colorés du premier zonage.
+- *Amélioré* — **Taille des points** : une école sans valeur dans la colonne de taille a une taille générique, plus grande que la taille minimale (non indiquée dans la légende).
+
+### Administrateurs
+- *Nouveau* — Carte, encadré des points : **Forme selon** (toutes les colonnes). Encadré des zones : **Nom des zones** (*au survol*, *dans la zone*).
+
+### Développeurs
+- *Nouveau* — `SHAPES`, `SHAPE_OTHER`, `drawShape` (canvas, ou chemin SVG pour `shapeIcon`), `shapeMarker` (`L.UxShape`, extension de `L.CircleMarker` : `_updatePath` trace la forme, `_updateBounds` élargi) ; `b.mapShape`, `p.shape`. `SIZE_GEN = 7` pour une cellule de taille vide.
+- *Nouveau* — `zoneLabelPart`, `fitZoneLabels` ; volet `zlabels` (z-index 450, sans événements souris), marqueurs `L.divIcon` `.zlbl` avec `uxLabel` / `uxBox` ; `b.zoneNames`.
+- *Amélioré* — Second zonage : calque `halo` (lignes blanches, `uxHalo`) sous les pointillés dans `_uxStack`. Export : points en canvas (`cv`), formes et noms de zones copiés (`drawShape`, `shapeMarker`, `fitZoneLabels` par `toString`), liserés triés sous les pointillés.
+
 ## [0.9.8.3] — Regroupements de communes : une commune dans plusieurs zones — 2026-12-17
 
 ### Utilisateurs

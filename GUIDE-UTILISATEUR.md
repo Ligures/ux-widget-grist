@@ -97,7 +97,7 @@ Chaque vue s'affiche dans un **bloc**, avec un titre et quelques commandes :
 - **Point** : le survol affiche son étiquette. Si l'étiquette est mise en forme, elle s'ouvre au clic.
 - **Couleur d'un point** : elle dépend d'une valeur (par exemple la circonscription).
 - **Cercle autour d'un point** : il peut signaler une autre information (réseau, situation en quartier prioritaire…).
-- **Légendes** : elles expliquent les couleurs, en bas à gauche pour les points et en haut à droite pour les zones. Quand la taille des points suit une colonne (par exemple l'effectif), trois cercles donnent l'échelle : plus le point est grand, plus la valeur est élevée.
+- **Légendes** : elles expliquent les couleurs, en bas à gauche pour les points et en haut à droite pour les zones. Quand la taille des points suit une colonne (par exemple l'effectif), trois cercles donnent l'échelle : plus le point est grand, plus la valeur est élevée. Une légende « Forme » explique les formes des points (carré, triangle…) quand elles suivent une colonne.
 - **Secteurs de collège** : un quartier ou une commune qui relève de plusieurs collèges figure dans le secteur de chacun ; ces secteurs se recouvrent sur cette partie.
 - **Zones** (communes, intercommunalités, quartiers IRIS) : le survol affiche leur nom et leurs chiffres.
 - **Quartiers prioritaires (QPV)** : en pointillés rouges. L'infobulle d'un établissement indique s'il est dans un QPV ou à proximité.

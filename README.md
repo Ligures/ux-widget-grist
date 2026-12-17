@@ -7,7 +7,7 @@ Widget personnalisé [Grist](https://www.getgrist.com/) qui rassemble sur **une 
 
 Le widget ne duplique rien. Il **relit la configuration des vues Grist** (tables de métadonnées `_grist_*`) et en reproduit le rendu. Cela comprend les colonnes affichées, le tri, les filtres, les liaisons entre vues, la mise en forme conditionnelle et la disposition des fiches. Quand une vue change dans Grist, la page suit.
 
-**Version actuelle : 0.9.8.3** (en développement) · Développeur : **Ligures** — voir le [journal des modifications](CHANGELOG.md).
+**Version actuelle : 0.9.8.4** (en développement) · Développeur : **Ligures** — voir le [journal des modifications](CHANGELOG.md).
 Pour l'usage au quotidien, voir le [guide d'utilisation](GUIDE-UTILISATEUR.md), aussi accessible dans le widget par le bouton **Aide**.
 
 ---
@@ -158,6 +158,7 @@ Un bloc carte reprend le widget carte de Grist : colonnes Nom / Latitude / Longi
 - **Étiquette** : par défaut la colonne « Name » de la carte Grist. Si elle contient du HTML, l'étiquette s'ouvre au clic, après nettoyage.
 - **Couleur selon** une colonne.
 - **Taille selon** une colonne numérique (par exemple l'effectif) : surface du point proportionnelle à la valeur, échelle calculée sur toute la table, légende en trois cercles.
+- **Forme selon** une colonne (6 formes) ; **nom des zones** au survol ou écrit dans la zone.
 - **Contour selon** une colonne, avec 3 couleurs choisies au plus, ou selon la **situation QPV**.
 
 **Zonages** (sous les points)
