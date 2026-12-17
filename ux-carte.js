@@ -1,4 +1,4 @@
-/* UX widget grist — cartes (version 0.9.8.5). Développeur : Ligures. Licence MIT (voir LICENSE).
+/* UX widget grist — cartes (version 0.9.8.6). Développeur : Ligures. Licence MIT (voir LICENSE).
    Chargé à la demande par ux-widget.js (loadPart("carte")) quand la page contient une carte, ou à l'ouverture de la
    configuration. Partage l'espace global de ux-widget.js (objet S, esc, textOf…), qui doit être chargé avant.
    Contenu : conversions de coordonnées et codes communes ; contours (geo.api.gouv.fr, IRIS de l'IGN, fichiers
@@ -842,7 +842,8 @@ async function drawZones(map, pts, comC, keepView, b, sumC, opt = {}) {
         : how === "sum" && sumC
           ? z.pts.reduce((t, p) => t + (Number.isFinite(p.sv) ? p.sv : 0), 0)
           : z.pts.length;
-    const ordered = [...zones.values()].sort((a, c) => COLL.compare(a.name, c.name));
+    // zones « propres » d'abord : elles prennent les premières couleurs de la palette (0.9.8.6)
+    const ordered = [...zones.values()].sort((a, c) => !!a.partial - !!c.partial || COLL.compare(a.name, c.name));
     for (const z of ordered) z.value = val(z);
     let scale = null;
     if (how === "table") {
@@ -871,6 +872,7 @@ async function drawZones(map, pts, comC, keepView, b, sumC, opt = {}) {
       return [...n].sort((a, c) => c[1] - a[1])[0]?.[0] || BRAND.c;
     };
     ordered.forEach((z, i) => {
+      if (z.partial && !scale) return void (z.color = "#9a9a9a"); // zone seulement partagée : gris neutre (0.9.8.6)
       z.color = scale
         ? z.value === null || z.value === ""
           ? "#C8C8C8"
@@ -988,7 +990,8 @@ async function drawZones(map, pts, comC, keepView, b, sumC, opt = {}) {
     if (outline) {
       map._uxDash = (dark) => {
         layer.setStyle({ color: dark ? "#fff" : "#161616", opacity: dark ? 0.95 : 0.7 });
-        halo.setStyle({ color: dark ? "#161616" : "#fff", opacity: dark ? 0.55 : 0.9 });
+        // liseré sombre léger (0.9.8.6) : il détache le pointillé blanc d'un contour clair sans alourdir la carte
+        halo.setStyle({ color: dark ? "#161616" : "#fff", opacity: dark ? 0.18 : 0.9, weight: dark ? 2 : mode === "iris" ? 2.5 : 3 });
       };
       if (map._uxZ1Dark !== undefined) map._uxDash(map._uxZ1Dark);
     } else {

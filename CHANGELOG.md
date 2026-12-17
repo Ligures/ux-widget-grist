@@ -26,6 +26,15 @@ Les versions antérieures à 0.5.0 ont été développées avant la mise en dép
 
 ---
 
+## [0.9.8.6] — Zone de la page en bleu, liseré allégé — 2026-12-17
+
+### Utilisateurs
+- *Corrigé* — **Regroupements de communes**, une couleur par zone : les zones des points de la page prennent les premières couleurs de la palette (la première est bleue), quel que soit l'ordre alphabétique ; une zone seulement partagée (réduite à quelques communes) est grise.
+- *Corrigé* — **Second zonage sur des zones foncées** : le liseré sombre sous les pointillés blancs est plus fin et presque transparent ; il n'alourdit plus la carte.
+
+### Développeurs
+- *Corrigé* — `drawZones` : tri des zones `partial` en dernier avant l'attribution des couleurs, `#9a9a9a` pour une zone `partial` sans échelle de valeurs ; `map._uxDash` : liseré sombre `opacity 0.18`, `weight 2`.
+
 ## [0.9.8.5] — Zones partagées réduites, contours en couleur, pointillés lisibles — 2026-12-17
 
 ### Utilisateurs
