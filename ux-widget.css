@@ -1,4 +1,4 @@
-/* UX widget grist — feuilles de style (version 0.9.8.8).
+/* UX widget grist — feuilles de style (version 0.9.8.9).
    Mise en page (grille de 6 colonnes), blocs, tableaux, fiches, cartes, panneau de configuration, impression.
    Chargée par index.html ; ne contient aucune donnée. */
 @font-face {
@@ -1198,8 +1198,17 @@ button {
 }
 
 /* Tableaux */
+/* bande de 16 px sous le tableau (0.9.8.9) : la barre de défilement horizontale, qui s'élargit au survol (barres
+   « flottantes » de Windows et Chrome), s'y place sans recouvrir la dernière ligne */
 .tbl-wrap {
   overflow: auto;
+  padding-bottom: 16px;
+  scrollbar-width: thin;
+}
+/* booléens (interrupteur ou coche) centrés dans leur colonne (0.9.8.9) */
+td.bool,
+th.bool {
+  text-align: center;
 }
 table {
   border-collapse: collapse;

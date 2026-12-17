@@ -1,4 +1,4 @@
-/* UX widget grist — script principal (version 0.9.8.8). Développeur : Ligures. Licence MIT (voir LICENSE).
+/* UX widget grist — script principal (version 0.9.8.9). Développeur : Ligures. Licence MIT (voir LICENSE).
    Chargé par index.html, à la fin du corps de la page. Voir le sommaire ci-dessous.
    Depuis 0.9.5, deux parties sont chargées à la demande (loadPart), dans le même espace global :
      ux-carte.js  : cartes (Leaflet, zonages, QPV, impression et export d'une carte), si la page a une carte ;
@@ -61,7 +61,7 @@
 /* ---------- État et constantes ---------- */
 // DEFAULTS — options d'une page neuve. KIND — libellé des types de vues Grist (parentKey).
 // SUPPORTED — types affichables. DEFAULT_WIDTH — largeur initiale (en sixièmes) d'un bloc ajouté.
-const VERSION = "0.9.8.8"; // voir CHANGELOG.md
+const VERSION = "0.9.8.9"; // voir CHANGELOG.md
 const DEFAULTS = {
   name: "Page composée",
   title: "",
@@ -701,7 +701,7 @@ function cellStyle(f, row, rowSt = {}) {
   const fRules = refList(f.field?.rules);
   const rules = fRules.length ? fRules : refList(f.col.rules);
   let css = styleCss(applyRules(base, rules, o.rulesOptions || [], row));
-  if (o.alignment) css += `text-align:${o.alignment};`;
+  if (o.alignment && baseType(f.col) !== "Bool") css += `text-align:${o.alignment};`; // booléens toujours centrés (0.9.8.9)
   if (o.wrap) css += "white-space:pre-line;"; // retour à la ligne de Grist : le texte s'enroule ET garde ses sauts de ligne
   return css;
 }
@@ -1741,7 +1741,7 @@ function renderTable(info, rows, body, selId, jobs = []) {
     .map((f) => {
       const arrow = us?.colId === f.colId ? (us.desc ? " ▼" : " ▲") : "";
       return (
-        `<th class="${isNumCol(f.col) ? "num" : ""}"${f.opts.wrap ? ' data-wrap="1"' : ""} style="${headerCss(f)}"${colDesc(f) ? descAttr(f) : ` title="${esc(f.label)} — cliquer pour trier"`}>` +
+        `<th class="${isNumCol(f.col) ? "num" : baseType(f.col) === "Bool" ? "bool" : ""}"${f.opts.wrap ? ' data-wrap="1"' : ""} style="${headerCss(f)}"${colDesc(f) ? descAttr(f) : ` title="${esc(f.label)} — cliquer pour trier"`}>` +
         `<span class="ths" data-sort="${esc(f.colId)}">${esc(f.label)}${infoMark(f)}<b class="arr">${arrow}</b></span>` +
         `<button class="thf${uf[f.colId] ? " on" : ""}" data-filt="${esc(f.colId)}" title="Filtrer cette colonne">⏷</button></th>`
       );
@@ -1757,7 +1757,7 @@ function renderTable(info, rows, body, selId, jobs = []) {
     const cells = info.fields
       .map((f) => {
         const t = textOf(f.col, f.opts, r[f.colId]);
-        return `<td class="${isNumCol(f.col) ? "num" : ""}${["RefList", "ChoiceList"].includes(baseType(f.col)) ? " multi" : ""}" style="${cellStyle(f, r, rs)}" title="${esc(t)}"${edAttr(ed, f, r)}>${htmlOf(f, r[f.colId])}</td>`;
+        return `<td class="${isNumCol(f.col) ? "num" : baseType(f.col) === "Bool" ? "bool" : ""}${["RefList", "ChoiceList"].includes(baseType(f.col)) ? " multi" : ""}" style="${cellStyle(f, r, rs)}" title="${esc(t)}"${edAttr(ed, f, r)}>${htmlOf(f, r[f.colId])}</td>`;
       })
       .join("");
     return `<tr data-row="${r.id}" data-text="${esc(txt)}" class="${r.id === selId ? "sel" : ""}">${cells}</tr>`;

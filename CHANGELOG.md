@@ -26,6 +26,15 @@ Les versions antérieures à 0.5.0 ont été développées avant la mise en dép
 
 ---
 
+## [0.9.8.9] — Tableaux : ascenseur dégagé, booléens centrés — 2026-12-17
+
+### Utilisateurs
+- *Corrigé* — **Tableaux** : la barre de défilement horizontale, qui s'élargit au survol, ne recouvre plus la dernière ligne ; une bande lui est réservée sous le tableau, et la barre est fine quand le navigateur le permet.
+- *Amélioré* — **Booléens** (interrupteur ou coche) centrés dans leur colonne, en-tête compris, quel que soit l'alignement réglé dans Grist.
+
+### Développeurs
+- *Amélioré* — `.tbl-wrap` : `padding-bottom: 16px`, `scrollbar-width: thin`. Classe `bool` sur les `th` / `td` des colonnes Bool ; `cellStyle` n'applique plus l'alignement de Grist à une colonne Bool.
+
 ## [0.9.8.8] — Second zonage : tirets seuls — 2026-12-17
 
 ### Utilisateurs
