@@ -1,4 +1,4 @@
-/* UX widget grist — feuilles de style (version 0.9.8.9).
+/* UX widget grist — feuilles de style (version 0.9.8.10).
    Mise en page (grille de 6 colonnes), blocs, tableaux, fiches, cartes, panneau de configuration, impression.
    Chargée par index.html ; ne contient aucune donnée. */
 @font-face {
@@ -2689,6 +2689,12 @@ html.printone .block.printme > .bb > .map-box {
 .zlbl {
   background: none;
   border: none;
+}
+/* nom du second zonage (0.9.8.10) : italique gris, décalé sous le centre pour ne pas recouvrir celui du zonage principal */
+.zlbl2 span {
+  font: italic 400 10px/1.2 Arial, sans-serif !important;
+  color: #3a3a3a !important;
+  transform: translate(-50%, 45%) !important;
 }
 .zlbl span {
   display: inline-block;

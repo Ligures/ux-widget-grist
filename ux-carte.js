@@ -1,4 +1,4 @@
-/* UX widget grist — cartes (version 0.9.8.9). Développeur : Ligures. Licence MIT (voir LICENSE).
+/* UX widget grist — cartes (version 0.9.8.10). Développeur : Ligures. Licence MIT (voir LICENSE).
    Chargé à la demande par ux-widget.js (loadPart("carte")) quand la page contient une carte, ou à l'ouverture de la
    configuration. Partage l'espace global de ux-widget.js (objet S, esc, textOf…), qui doit être chargé avant.
    Contenu : conversions de coordonnées et codes communes ; contours (geo.api.gouv.fr, IRIS de l'IGN, fichiers
@@ -389,18 +389,33 @@ function colorRGB(c) {
   if (!/^[0-9a-f]{6}$/i.test(h)) return [128, 128, 128];
   return [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16));
 }
-// colorLum — Luminance relative (0 noir, 1 blanc) d'une couleur.
-function colorLum(c) {
-  const [r, g, b] = colorRGB(c).map((v) => {
-    v /= 255;
-    return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
-  });
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-}
 // darker — Même teinte, plus foncée (contours des zones, 0.9.8.5).
 function darker(c, k = 0.7) {
   const [r, g, b] = colorRGB(c);
   return "#" + [r, g, b].map((v) => Math.round(v * k).toString(16).padStart(2, "0")).join("");
+}
+// hatchFill — Motif de hachures diagonales (couleur c et la même, plus soutenue) pour le remplissage canvas d'une zone
+//   seulement partagée (0.9.8.10). Gardé en mémoire par couleur. Aussi copiée dans l'export.
+const HATCH = new Map();
+function hatchFill(c) {
+  if (HATCH.has(c)) return HATCH.get(c);
+  const k = 10,
+    cv = document.createElement("canvas");
+  cv.width = cv.height = k;
+  const x = cv.getContext("2d");
+  x.fillStyle = c;
+  x.fillRect(0, 0, k, k);
+  x.strokeStyle = darker(c, 0.6);
+  x.lineWidth = 3;
+  x.beginPath();
+  for (const d of [-k, 0, k]) {
+    x.moveTo(d, k);
+    x.lineTo(d + k, 0);
+  }
+  x.stroke();
+  const pt = x.createPattern(cv, "repeat");
+  HATCH.set(c, pt);
+  return pt;
 }
 // zoneLabelPart — Plus grande partie d'une zone (anneau extérieur) : son centre de gravité c ([lat, lng]) et son
 //   rectangle englobant b ([[sud, ouest], [nord, est]]), pour y écrire le nom de la zone (0.9.8.4).
@@ -872,7 +887,6 @@ async function drawZones(map, pts, comC, keepView, b, sumC, opt = {}) {
       return [...n].sort((a, c) => c[1] - a[1])[0]?.[0] || BRAND.c;
     };
     ordered.forEach((z, i) => {
-      if (z.partial && !scale) return void (z.color = "#9a9a9a"); // zone seulement partagée : gris neutre (0.9.8.6)
       z.color = scale
         ? z.value === null || z.value === ""
           ? "#C8C8C8"
@@ -931,9 +945,9 @@ async function drawZones(map, pts, comC, keepView, b, sumC, opt = {}) {
         interactive: !outline && !hoverSecond, // seul le calque qui porte l'étiquette réagit au survol
         style: (f) =>
           outline
-            ? { color: "#161616", weight: mode === "iris" ? 0.8 : 1, opacity: 0.7, dashArray: "4 4", fill: false } // discret (0.9.4.25)
+            ? { color: "#161616", weight: mode === "iris" ? 1.2 : 1.5, opacity: 0.85, dashArray: "4 4", fill: false } // tirets foncés, lisibles sur fond clair (0.9.8.10)
             : f.properties.partial
-              ? { color: darker(f.properties.color), weight: 1.5, opacity: 0.8, dashArray: "6 4", fillColor: f.properties.color, fillOpacity: noFill ? 0 : 0.08 } // groupe seulement partagé (0.9.8.5)
+              ? { color: darker(f.properties.color), weight: 1.5, opacity: 0.8, dashArray: "6 4", fillColor: hatchFill(f.properties.color), uxHatch: f.properties.color, fillOpacity: noFill ? 0.3 : 0.45 } // zone seulement partagée (0.9.8.5) : hachures de sa couleur (0.9.8.10)
               : noFill
                 ? { color: darker(f.properties.color), weight: mode === "iris" ? 1 : merged || fileZ ? 2.5 : 1.5, opacity: 0.9, fillOpacity: 0 } // fond transparent : survol conservé ; contour coloré (0.9.8.5)
                 : ({
@@ -978,22 +992,11 @@ async function drawZones(map, pts, comC, keepView, b, sumC, opt = {}) {
       ).addTo(map);
     // second zonage : plus de liseré sous les pointillés (ajouté en 0.9.8.4, retiré en 0.9.8.8 : seuls les tirets)
     const halo = null;
-    /* pointillés du second zonage : noirs, ou blancs quand les contours du zonage principal sont surtout foncés
-       (0.9.8.5, sans liseré depuis 0.9.8.8). Choix pour toute la carte ; les deux zonages se dessinent dans un ordre
-       quelconque : le premier qui finit attend l'autre (map._uxZ1Dark, map._uxDash). */
-    if (outline) {
-      map._uxDash = (dark) => {
-        layer.setStyle({ color: dark ? "#fff" : "#161616", opacity: dark ? 0.95 : 0.7 });
-      };
-      if (map._uxZ1Dark !== undefined) map._uxDash(map._uxZ1Dark);
-    } else {
-      const strokes = feats.map((f) => darker(f.properties.color));
-      map._uxZ1Dark = strokes.length > 0 && strokes.filter((c) => colorLum(c) < 0.35).length * 2 > strokes.length;
-      map._uxDash?.(map._uxZ1Dark);
-    }
+    // second zonage : tirets toujours foncés (0.9.8.10 ; les tirets blancs sur contours foncés de 0.9.8.5 sont retirés)
     map._uxStack?.(outline ? "zones2" : "zones", [layer, hover, halo]);
     // nom écrit dans la zone (0.9.8.4) : au centre de la plus grande partie de chaque zone du zonage principal
-    if (!outline && b.zoneNames === "inside") {
+    // second zonage (0.9.8.10) : même principe, nom en italique gris, plus petit (classe zlbl2)
+    if (outline ? b.zoneNames2 === "inside" : b.zoneNames === "inside") {
       if (!map.getPane("zlabels")) {
         const pn = map.createPane("zlabels");
         pn.style.zIndex = 450; // au-dessus du canvas des zones et des points, sous les infobulles ; ne capte pas la souris
@@ -1009,7 +1012,8 @@ async function drawZones(map, pts, comC, keepView, b, sumC, opt = {}) {
           keyboard: false,
           uxLabel: f.properties.name,
           uxBox: part.b,
-          icon: L.divIcon({ className: "zlbl", html: `<span>${esc(f.properties.name)}</span>`, iconSize: [0, 0] }),
+          uxL2: outline,
+          icon: L.divIcon({ className: outline ? "zlbl zlbl2" : "zlbl", html: `<span>${esc(f.properties.name)}</span>`, iconSize: [0, 0] }),
         }).addTo(map);
         list.push(m);
       }
@@ -1775,7 +1779,11 @@ function exportMap(id) {
     }
   };
   const KEYS = ["color", "weight", "opacity", "fillColor", "fillOpacity", "dashArray", "fill", "stroke", "pane", "interactive", "lineCap", "lineJoin"];
-  const sty = (o) => Object.fromEntries(KEYS.filter((k) => o[k] !== undefined).map((k) => [k, o[k]]));
+  const sty = (o) => {
+    const r = Object.fromEntries(KEYS.filter((k) => o[k] !== undefined).map((k) => [k, o[k]]));
+    if (o.uxHatch) Object.assign(r, { fillColor: o.uxHatch, hatch: o.uxHatch }); // motif recréé dans l'export (0.9.8.10)
+    return r;
+  };
   const tipOf = (l) => {
     const t = l.getTooltip?.();
     if (!t) return null;
@@ -1792,7 +1800,7 @@ function exportMap(id) {
     if (l instanceof L.TileLayer || l instanceof L.LayerGroup) return;
     if (l instanceof L.Marker && l.options.uxLabel !== undefined) {
       const ll = l.getLatLng();
-      layers.push({ k: "z", ll: [ll.lat, ll.lng], n: l.options.uxLabel, b: l.options.uxBox });
+      layers.push({ k: "z", ll: [ll.lat, ll.lng], n: l.options.uxLabel, b: l.options.uxBox, z2: !!l.options.uxL2 });
       return;
     }
     if (l instanceof L.CircleMarker) {
@@ -1847,7 +1855,7 @@ header h1{margin:0;font-size:17px;color:var(--b)}header p{margin:2px 0 0;font-si
 .map-legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:-1px;border:1px solid #fff;box-shadow:0 0 0 1px #ddd}
 .map-legend .sz{display:flex;align-items:center}.map-legend .sz span{display:inline-flex;justify-content:center;margin-right:6px}.map-legend .sz i{margin:0;background:#9a9ab8;vertical-align:middle}
 .map-legend .shp{display:flex;align-items:center}.map-legend .shp svg{margin-right:4px;flex:0 0 auto}
-.zlbl{background:none;border:none}.zlbl span{display:inline-block;transform:translate(-50%,-50%);white-space:nowrap;font:700 11px/1.2 Arial,sans-serif;color:#1e1e1e;text-shadow:0 0 2px #fff,0 0 2px #fff,0 0 3px #fff,0 0 4px #fff;pointer-events:none}
+.zlbl{background:none;border:none}.zlbl span{display:inline-block;transform:translate(-50%,-50%);white-space:nowrap;font:700 11px/1.2 Arial,sans-serif;color:#1e1e1e;text-shadow:0 0 2px #fff,0 0 2px #fff,0 0 3px #fff,0 0 4px #fff;pointer-events:none}.zlbl2 span{font:italic 400 10px/1.2 Arial,sans-serif;color:#3a3a3a;transform:translate(-50%,45%)}
 .qpvinfo{margin-top:3px;font-size:11px;color:#ce0500;font-weight:700}
 </style></head><body>
 <header><h1></h1><p id="lines"></p></header><div id="map"></div>
@@ -1858,6 +1866,10 @@ header h1{margin:0;font-size:17px;color:var(--b)}header p{margin:2px 0 0;font-si
 const D = JSON.parse(document.getElementById("data").textContent);
 ${drawShape.toString()}
 ${shapeMarker.toString()}
+${colorRGB.toString()}
+${darker.toString()}
+const HATCH = new Map();
+${hatchFill.toString()}
 document.documentElement.style.setProperty("--b", D.brand);
 document.querySelector("header h1").textContent = D.title;
 document.getElementById("lines").textContent = [...D.lines, "Exportée le " + D.date].join(" · ");
@@ -1871,10 +1883,15 @@ for (const x of D.layers) try {
   if (x.k === "z") {
     const sp = document.createElement("span");
     sp.textContent = x.n;
-    zl.push(L.marker(x.ll, { pane: "zlabels", interactive: false, keyboard: false, uxBox: x.b, icon: L.divIcon({ className: "zlbl", html: sp.outerHTML, iconSize: [0, 0] }) }).addTo(map));
+    zl.push(L.marker(x.ll, { pane: "zlabels", interactive: false, keyboard: false, uxBox: x.b, icon: L.divIcon({ className: x.z2 ? "zlbl zlbl2" : "zlbl", html: sp.outerHTML, iconSize: [0, 0] }) }).addTo(map));
     continue;
   }
-  const l = x.k === "c" ? shapeMarker(x.ll, { ...x.s, radius: x.r, shape: x.sh, renderer: cv }) : L.geoJSON(x.g, { style: x.s, pane: x.s.pane || "overlayPane" });
+  const l =
+    x.k === "c"
+      ? shapeMarker(x.ll, { ...x.s, radius: x.r, shape: x.sh, renderer: cv })
+      : x.s.hatch
+        ? L.geoJSON(x.g, { style: { ...x.s, fillColor: hatchFill(x.s.hatch) }, pane: x.s.pane || "overlayPane", renderer: L.canvas({ pane: x.s.pane || "overlayPane" }) })
+        : L.geoJSON(x.g, { style: x.s, pane: x.s.pane || "overlayPane" });
   if (x.t && x.t.c) l.bindTooltip(x.t.c, { permanent: x.t.p, direction: x.t.d || "auto", sticky: x.t.s, offset: x.t.o || [0, 0], className: (x.t.cl + (x.tc ? " uxp" : "")).trim() });
   if (x.p && x.p.c) l.bindPopup(x.p.c, { maxWidth: x.p.w || 420, className: x.tc ? "uxp" : "" });
   if (x.tc) {
