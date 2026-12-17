@@ -1,4 +1,4 @@
-/* UX widget grist — cartes (version 0.9.8.4). Développeur : Ligures. Licence MIT (voir LICENSE).
+/* UX widget grist — cartes (version 0.9.8.5). Développeur : Ligures. Licence MIT (voir LICENSE).
    Chargé à la demande par ux-widget.js (loadPart("carte")) quand la page contient une carte, ou à l'ouverture de la
    configuration. Partage l'espace global de ux-widget.js (objet S, esc, textOf…), qui doit être chargé avant.
    Contenu : conversions de coordonnées et codes communes ; contours (geo.api.gouv.fr, IRIS de l'IGN, fichiers
@@ -369,6 +369,39 @@ function fetchIris(codes) {
 }
 // polysOf — Liste des polygones d'une géométrie Polygon ou MultiPolygon.
 const polysOf = (g) => (g.type === "Polygon" ? [g.coordinates] : g.type === "MultiPolygon" ? g.coordinates : []);
+// colorRGB — [r, g, b] d'une couleur « #rrggbb » ou « #rgb » (gris moyen si illisible).
+function colorRGB(c) {
+  const m = /^hsl\(\s*([\d.]+)\s*,\s*([\d.]+)%\s*,\s*([\d.]+)%\s*\)$/i.exec(String(c || "").trim()); // couleurs de distinctColor
+  if (m) {
+    const H = +m[1] / 360,
+      S2 = +m[2] / 100,
+      Lc = +m[3] / 100;
+    const q = Lc < 0.5 ? Lc * (1 + S2) : Lc + S2 - Lc * S2,
+      p = 2 * Lc - q;
+    const f = (t) => {
+      t = (t + 1) % 1;
+      return t < 1 / 6 ? p + (q - p) * 6 * t : t < 1 / 2 ? q : t < 2 / 3 ? p + (q - p) * (2 / 3 - t) * 6 : p;
+    };
+    return [f(H + 1 / 3), f(H), f(H - 1 / 3)].map((v) => Math.round(v * 255));
+  }
+  let h = String(c || "").trim().replace(/^#/, "");
+  if (h.length === 3) h = [...h].map((x) => x + x).join("");
+  if (!/^[0-9a-f]{6}$/i.test(h)) return [128, 128, 128];
+  return [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16));
+}
+// colorLum — Luminance relative (0 noir, 1 blanc) d'une couleur.
+function colorLum(c) {
+  const [r, g, b] = colorRGB(c).map((v) => {
+    v /= 255;
+    return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+// darker — Même teinte, plus foncée (contours des zones, 0.9.8.5).
+function darker(c, k = 0.7) {
+  const [r, g, b] = colorRGB(c);
+  return "#" + [r, g, b].map((v) => Math.round(v * k).toString(16).padStart(2, "0")).join("");
+}
 // zoneLabelPart — Plus grande partie d'une zone (anneau extérieur) : son centre de gravité c ([lat, lng]) et son
 //   rectangle englobant b ([[sud, ouest], [nord, est]]), pour y écrire le nom de la zone (0.9.8.4).
 function zoneLabelPart(g) {
@@ -589,9 +622,9 @@ async function tableMap(tableId, keyId, valId, group = false) {
     if (!group) m.set(k, val);
     else if (val !== null && val !== "") {
       // regroupement : une cellule peut porter plusieurs groupes (référence multiple, liste de choix, ou valeurs
-      // séparées par « , » ou « ; ») ; la commune appartient alors à chacun (0.9.8.3)
+      // séparées par « , », « ; » ou un retour à la ligne) ; la commune appartient alors à chacun (0.9.8.3, 0.9.8.5)
       const n = votes.get(k) || votes.set(k, new Map()).get(k);
-      for (const g of String(val).split(/[,;]/).map((x) => x.trim()).filter(Boolean)) n.set(g, (n.get(g) || 0) + 1);
+      for (const g of String(val).split(/[,;\n]/).map((x) => x.trim()).filter(Boolean)) n.set(g, (n.get(g) || 0) + 1);
     }
   }
   // groupes d'une commune : ceux qui reviennent le plus souvent (une seule ligne par commune : tous ses groupes ;
@@ -710,12 +743,18 @@ async function drawZones(map, pts, comC, keepView, b, sumC, opt = {}) {
       for (const z of zones.values()) for (const f of z.feats) z.pts.push(...(byCode.get(codeOf(f)) || []));
       for (const [k, z] of zones) if (!z.pts.length) zones.delete(k); // seulement les EPCI qui contiennent des points
     } else if (isGrp(mode)) {
-      // une commune à plusieurs groupes est dessinée, avec ses points, dans chacun : ces zones se chevauchent
+      // une commune à plusieurs groupes est dessinée, avec ses points, dans chacun : ces zones se chevauchent.
+      // Groupe « propre » : au moins un point dans une commune qui ne relève que de lui ; il est dessiné en entier.
+      // Groupe atteint seulement par des communes partagées (0.9.8.5) : réduit à ces communes, en contour discret,
+      // pour que la carte reste centrée sur les groupes propres (ex. une circonscription et sa voisine)
+      const own = new Set(codes.map((c) => grp.map.get(c) || []).filter((gs) => gs.length === 1).map((gs) => gs[0]));
       for (const f of all) {
         const c = codeOf(f);
         for (const g of grp.map.get(c) || []) {
           if (!grpIn.has(g)) continue;
-          if (!zones.has(g)) zones.set(g, { key: g, name: g, feats: [], pts: [] });
+          const part = own.size && !own.has(g);
+          if (part && !byCode.has(c)) continue;
+          if (!zones.has(g)) zones.set(g, { key: g, name: g, feats: [], pts: [], partial: part });
           zones.get(g).feats.push(f);
           zones.get(g).pts.push(...(byCode.get(c) || []));
         }
@@ -727,7 +766,7 @@ async function drawZones(map, pts, comC, keepView, b, sumC, opt = {}) {
       const byCol = !!b[fileZ.colKey];
       const norm = (v) => String(v ?? "").trim().toUpperCase().replace(/^0+(?=\w)/, "");
       const keysOf = new Map(
-        byCol ? pts.map((p) => [p, new Set(String(p.zc?.[mode] ?? "").split(/[,;]/).map(norm).filter(Boolean))]) : [],
+        byCol ? pts.map((p) => [p, new Set(String(p.zc?.[mode] ?? "").split(/[,;\n]/).map(norm).filter(Boolean))]) : [],
       );
       for (const c of fileFeats) {
         const inside = byCol
@@ -891,10 +930,12 @@ async function drawZones(map, pts, comC, keepView, b, sumC, opt = {}) {
         style: (f) =>
           outline
             ? { color: "#161616", weight: mode === "iris" ? 0.8 : 1, opacity: 0.7, dashArray: "4 4", fill: false } // discret (0.9.4.25)
-            : noFill
-              ? { color: "#3a3a3a", weight: mode === "iris" ? 1 : 1.5, opacity: 0.8, fillOpacity: 0 } // fond transparent : survol conservé
-              : ({
-          color: how ? "#1d3fb8" : f.properties.color,
+            : f.properties.partial
+              ? { color: darker(f.properties.color), weight: 1.5, opacity: 0.8, dashArray: "6 4", fillColor: f.properties.color, fillOpacity: noFill ? 0 : 0.08 } // groupe seulement partagé (0.9.8.5)
+              : noFill
+                ? { color: darker(f.properties.color), weight: mode === "iris" ? 1 : merged || fileZ ? 2.5 : 1.5, opacity: 0.9, fillOpacity: 0 } // fond transparent : survol conservé ; contour coloré (0.9.8.5)
+                : ({
+          color: darker(f.properties.color), // contour toujours dans la couleur de la zone, plus foncée (0.9.8.5)
           weight: merged || fileZ ? 2.5 : mode === "iris" ? (irisPts ? 2 : 1) : 1.5,
           opacity: 0.9,
           fillColor: f.properties.color,
@@ -941,6 +982,20 @@ async function drawZones(map, pts, comC, keepView, b, sumC, opt = {}) {
           { pane: "zones2", renderer: map._uxRdr, interactive: false, style: { color: "#fff", weight: mode === "iris" ? 2.5 : 3, opacity: 0.9, fill: false, uxHalo: true } },
         ).addTo(map)
       : null;
+    /* pointillés du second zonage : noirs sur liseré blanc, ou blancs sur liseré sombre quand les contours du zonage
+       principal sont surtout foncés (0.9.8.5). Choix pour toute la carte ; les deux zonages se dessinent dans un ordre
+       quelconque : le premier qui finit attend l'autre (map._uxZ1Dark, map._uxDash). */
+    if (outline) {
+      map._uxDash = (dark) => {
+        layer.setStyle({ color: dark ? "#fff" : "#161616", opacity: dark ? 0.95 : 0.7 });
+        halo.setStyle({ color: dark ? "#161616" : "#fff", opacity: dark ? 0.55 : 0.9 });
+      };
+      if (map._uxZ1Dark !== undefined) map._uxDash(map._uxZ1Dark);
+    } else {
+      const strokes = feats.map((f) => darker(f.properties.color));
+      map._uxZ1Dark = strokes.length > 0 && strokes.filter((c) => colorLum(c) < 0.35).length * 2 > strokes.length;
+      map._uxDash?.(map._uxZ1Dark);
+    }
     map._uxStack?.(outline ? "zones2" : "zones", [layer, hover, halo]);
     // nom écrit dans la zone (0.9.8.4) : au centre de la plus grande partie de chaque zone du zonage principal
     if (!outline && b.zoneNames === "inside") {

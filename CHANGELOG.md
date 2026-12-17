@@ -26,6 +26,20 @@ Les versions antérieures à 0.5.0 ont été développées avant la mise en dép
 
 ---
 
+## [0.9.8.5] — Zones partagées réduites, contours en couleur, pointillés lisibles — 2026-12-17
+
+### Utilisateurs
+- *Corrigé* — **Regroupements de communes** : une zone atteinte seulement par des communes partagées (par exemple la circonscription voisine, par une commune à deux circonscriptions) n'est plus dessinée en entier : elle se réduit à ces communes, en contour pointillé discret. La carte reste centrée sur les zones des points.
+- *Amélioré* — **Contour des zones** du zonage principal toujours dans la couleur de la zone, en plus foncé, quel que soit le mode de couleur (contours seuls compris).
+- *Amélioré* — **Pointillés du second zonage** : blancs sur un liseré sombre quand les contours du zonage principal sont surtout foncés, noirs sur liseré blanc sinon ; toujours au-dessus.
+
+### Administrateurs
+- *Amélioré* — Regroupements et rattachement par colonne : le **retour à la ligne** sépare aussi plusieurs valeurs (ex. une formule `"\n".join(…)`), en plus de « , » et « ; ».
+
+### Développeurs
+- *Nouveau* — `colorRGB` (hexadécimal et `hsl()` de `distinctColor`), `colorLum`, `darker`. Zones : `partial` (groupe sans point « propre ») ; `map._uxZ1Dark` et `map._uxDash` accordent les pointillés du second zonage aux contours du premier, quel que soit l'ordre de dessin.
+- *Amélioré* — Découpage des valeurs multiples sur `/[,;\n]/` (`tableMap`, `keysOf`).
+
 ## [0.9.8.4] — Formes des points, noms dans les zones, second zonage au premier plan — 2026-12-17
 
 ### Utilisateurs
