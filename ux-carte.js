@@ -1,4 +1,4 @@
-/* UX widget grist — cartes (version 0.9.8.2). Développeur : Ligures. Licence MIT (voir LICENSE).
+/* UX widget grist — cartes (version 0.9.8.3). Développeur : Ligures. Licence MIT (voir LICENSE).
    Chargé à la demande par ux-widget.js (loadPart("carte")) quand la page contient une carte, ou à l'ouverture de la
    configuration. Partage l'espace global de ux-widget.js (objet S, esc, textOf…), qui doit être chargé avant.
    Contenu : conversions de coordonnées et codes communes ; contours (geo.api.gouv.fr, IRIS de l'IGN, fichiers
@@ -550,11 +550,18 @@ async function tableMap(tableId, keyId, valId, group = false) {
     const val = typeof v === "number" && !["Ref", "RefList"].includes(baseType(vC)) ? v : isEmpty(v) || isErr(v) ? null : textOf(vC, vO, v);
     if (!group) m.set(k, val);
     else if (val !== null && val !== "") {
+      // regroupement : une cellule peut porter plusieurs groupes (référence multiple, liste de choix, ou valeurs
+      // séparées par « , » ou « ; ») ; la commune appartient alors à chacun (0.9.8.3)
       const n = votes.get(k) || votes.set(k, new Map()).get(k);
-      n.set(String(val), (n.get(String(val)) || 0) + 1);
+      for (const g of String(val).split(/[,;]/).map((x) => x.trim()).filter(Boolean)) n.set(g, (n.get(g) || 0) + 1);
     }
   }
-  for (const [k, n] of votes) m.set(k, [...n].sort((a, c) => c[1] - a[1])[0][0]);
+  // groupes d'une commune : ceux qui reviennent le plus souvent (une seule ligne par commune : tous ses groupes ;
+  // table à plusieurs lignes par commune, ex. des écoles : le ou les groupes majoritaires)
+  for (const [k, n] of votes) {
+    const top = Math.max(...n.values());
+    m.set(k, [...n].filter(([, c]) => c === top).map(([g]) => g));
+  }
   return { map: m, label: vC.label || vC.colId };
 }
 /* Commune d'un point d'après sa position : département obtenu par geo.api.gouv.fr (une requête, mise en cache),
@@ -637,11 +644,11 @@ async function drawZones(map, pts, comC, keepView, b, sumC, opt = {}) {
       grp = grpReady(b, gn) ? await tableMap(grpOpt(b, gn, "Table"), grpOpt(b, gn, "Key"), grpOpt(b, gn, "Col"), true) : null;
       if (!map._container?.isConnected) return;
       if (!grp) return note(`${grpLabel(b, gn)} : table, colonne du code INSEE et colonne de regroupement à choisir`);
-      for (const [c, g] of grp.map) grp.map.set(c, g === null || g === undefined ? "" : String(g));
-      grpIn = new Set(codes.map((c) => grp.map.get(c)).filter(Boolean));
+      // grp.map : commune → liste de ses groupes (une commune peut être dans plusieurs groupes, 0.9.8.3)
+      grpIn = new Set(codes.flatMap((c) => grp.map.get(c) || []));
       if (!grpIn.size) return note(`${grpLabel(b, gn)} : aucune commune des points dans la table ${grpOpt(b, gn, "Table")}`);
     }
-    const deps = [...new Set((grp ? [...grp.map].filter(([, g]) => grpIn.has(g)).map(([c]) => c) : codes).map(depOf))];
+    const deps = [...new Set((grp ? [...grp.map].filter(([, gs]) => gs.some((g) => grpIn.has(g))).map(([c]) => c) : codes).map(depOf))];
     const merged = mode === "epci" || isGrp(mode); // communes fusionnées en zones
     const [fcs, irisFeats, tv, fileFeats] = await Promise.all([
       mode === "iris" || fileZ ? [] : Promise.all(deps.map(fetchCommuneShapes)),
@@ -665,13 +672,15 @@ async function drawZones(map, pts, comC, keepView, b, sumC, opt = {}) {
       for (const z of zones.values()) for (const f of z.feats) z.pts.push(...(byCode.get(codeOf(f)) || []));
       for (const [k, z] of zones) if (!z.pts.length) zones.delete(k); // seulement les EPCI qui contiennent des points
     } else if (isGrp(mode)) {
+      // une commune à plusieurs groupes est dessinée, avec ses points, dans chacun : ces zones se chevauchent
       for (const f of all) {
-        const c = codeOf(f),
-          g = grp.map.get(c);
-        if (!g || !grpIn.has(g)) continue;
-        if (!zones.has(g)) zones.set(g, { key: g, name: g, feats: [], pts: [] });
-        zones.get(g).feats.push(f);
-        zones.get(g).pts.push(...(byCode.get(c) || []));
+        const c = codeOf(f);
+        for (const g of grp.map.get(c) || []) {
+          if (!grpIn.has(g)) continue;
+          if (!zones.has(g)) zones.set(g, { key: g, name: g, feats: [], pts: [] });
+          zones.get(g).feats.push(f);
+          zones.get(g).pts.push(...(byCode.get(c) || []));
+        }
       }
     } else if (fileZ) {
       // zones des points : par la colonne de code choisie (ex. 22001), sinon par position (point dans le polygone,

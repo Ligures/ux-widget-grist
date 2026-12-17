@@ -26,6 +26,17 @@ Les versions antérieures à 0.5.0 ont été développées avant la mise en dép
 
 ---
 
+## [0.9.8.3] — Regroupements de communes : une commune dans plusieurs zones — 2026-12-17
+
+### Utilisateurs
+- *Amélioré* — **Cartes, regroupements de communes** : une commune qui relève de plusieurs zones (par exemple une commune partagée entre deux circonscriptions législatives) est dessinée dans chacune, avec ses points, qui sont comptés dans chacune. Elle ne forme plus une zone à part nommée « 22002, 22003 ».
+
+### Administrateurs
+- *Amélioré* — Regroupements : la colonne de regroupement peut contenir plusieurs valeurs (référence multiple, liste de choix, ou valeurs séparées par « , » ou « ; »). Exemple : table `REF_COM`, code INSEE `CODE_COM`, colonne `CODE_CL`, libellé *Circonscriptions législatives* ; chaque circonscription est la réunion de ses communes. Table à plusieurs lignes par commune : la commune prend le ou les groupes les plus fréquents (en cas d'égalité, tous).
+
+### Développeurs
+- *Amélioré* — `tableMap(…, group = true)` : la valeur est découpée sur `,` et `;`, chaque groupe compté ; la carte renvoie pour chaque commune la liste des groupes de fréquence maximale. `drawZones` : `grpIn` et les zones parcourent cette liste.
+
 ## [0.9.8.2] — Rattachement par colonne : plusieurs codes par point — 2026-12-16
 
 ### Utilisateurs
