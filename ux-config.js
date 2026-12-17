@@ -1,4 +1,4 @@
-/* UX widget grist — panneau de configuration ⚙ (version 0.9.8.6). Développeur : Ligures. Licence MIT (voir LICENSE).
+/* UX widget grist — panneau de configuration ⚙ (version 0.9.8.8). Développeur : Ligures. Licence MIT (voir LICENSE).
    Chargé à la demande par ux-widget.js (openConfig → loadPart("config")), après ux-carte.js dont il utilise les
    réglages de zonage. Partage l'espace global de ux-widget.js, qui doit être chargé avant.
    Contenu : brouillon de configuration (draft), réglages par bloc (renderConfig), couleurs des cartes et des
@@ -618,6 +618,13 @@ ${
           sel("mapSize", [["", "aucune (taille fixe)"], ...numColOpts(s, b.mapSize)], b.mapSize || ""),
           "Fait varier la taille des points selon une colonne numérique (par exemple l'effectif) : la surface du point est proportionnelle à la valeur. L'échelle porte sur toutes les lignes de la table, un point garde donc sa taille quand on filtre. Valeur nulle : plus petite taille ; cellule vide : taille générique, un peu plus grande. Seules les colonnes de type Numérique ou Entier sont proposées.",
         ) +
+        (b.mapSize
+          ? L(
+              "Taille sans valeur",
+              sel("mapSizeEmpty", [4, 5, 6, 7, 8, 10, 12, 14, 16, 18].map((v) => [v, `${v} px${v === 7 ? " (défaut)" : ""}`]), Number(b.mapSizeEmpty) || 7),
+              "Rayon des points dont la cellule de taille est vide (par exemple les collèges quand la taille suit le nombre de classes des écoles). Repère : 4 px pour la plus petite valeur, 18 px pour la plus grande. N'apparaît pas dans la légende.",
+            )
+          : "") +
         L(
           "Forme selon",
           sel("mapShape", [["", "aucune (cercles)"], ...colOpts(s)], b.mapShape || ""),
@@ -1042,6 +1049,7 @@ $("#panel").addEventListener("change", (ev) => {
       "mapColor",
       "mapColor2",
       "mapSize",
+      "mapSizeEmpty",
       "mapShape",
       "mapRing",
       "qpvDist",

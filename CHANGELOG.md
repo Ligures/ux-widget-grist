@@ -26,6 +26,25 @@ Les versions antérieures à 0.5.0 ont été développées avant la mise en dép
 
 ---
 
+## [0.9.8.8] — Second zonage : tirets seuls — 2026-12-17
+
+### Utilisateurs
+- *Amélioré* — **Second zonage** : le liseré sous les pointillés est retiré ; seuls les tirets apparaissent, blancs sur des contours foncés, noirs sinon, toujours par-dessus le zonage principal.
+
+### Développeurs
+- *Retiré* — Calque `halo` du second zonage (0.9.8.4) ; `map._uxDash` ne règle plus que la couleur des tirets.
+
+## [0.9.8.7] — Taille des points sans valeur réglable — 2026-12-17
+
+### Utilisateurs
+- *Corrigé* — **Taille des points** : un point dont la cellule de taille est vide (par exemple un collège quand la taille suit le nombre de classes des écoles) recevait la plus petite taille au lieu de la taille générique annoncée en 0.9.8.4.
+
+### Administrateurs
+- *Nouveau* — Carte, encadré des points, avec « Taille selon » : **Taille sans valeur** (rayon de 4 à 18 px, 7 par défaut) pour les points dont la cellule de taille est vide.
+
+### Développeurs
+- *Corrigé* — `p.sz` : `null` pour une cellule vide ou en erreur (`toNum(null)` renvoyait 0). `b.mapSizeEmpty`.
+
 ## [0.9.8.6] — Zone de la page en bleu, liseré allégé — 2026-12-17
 
 ### Utilisateurs

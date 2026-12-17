@@ -1,4 +1,4 @@
-/* UX widget grist — cartes (version 0.9.8.6). Développeur : Ligures. Licence MIT (voir LICENSE).
+/* UX widget grist — cartes (version 0.9.8.8). Développeur : Ligures. Licence MIT (voir LICENSE).
    Chargé à la demande par ux-widget.js (loadPart("carte")) quand la page contient une carte, ou à l'ouverture de la
    configuration. Partage l'espace global de ux-widget.js (objet S, esc, textOf…), qui doit être chargé avant.
    Contenu : conversions de coordonnées et codes communes ; contours (geo.api.gouv.fr, IRIS de l'IGN, fichiers
@@ -976,22 +976,14 @@ async function drawZones(map, pts, comC, keepView, b, sumC, opt = {}) {
           onEachFeature: (f, l) => l.bindTooltip(`<b>${esc(f.properties.name)}</b>`, { sticky: true }),
         },
       ).addTo(map);
-    // second zonage : liseré blanc sous les pointillés (0.9.8.4), pour qu'ils restent visibles sur les contours colorés
-    // du zonage principal, qu'ils recouvrent
-    const halo = outline
-      ? L.geoJSON(
-          { type: "FeatureCollection", features: feats.map((f) => ({ ...f, geometry: { type: "MultiLineString", coordinates: polysOf(f.geometry).flat() } })) },
-          { pane: "zones2", renderer: map._uxRdr, interactive: false, style: { color: "#fff", weight: mode === "iris" ? 2.5 : 3, opacity: 0.9, fill: false, uxHalo: true } },
-        ).addTo(map)
-      : null;
-    /* pointillés du second zonage : noirs sur liseré blanc, ou blancs sur liseré sombre quand les contours du zonage
-       principal sont surtout foncés (0.9.8.5). Choix pour toute la carte ; les deux zonages se dessinent dans un ordre
+    // second zonage : plus de liseré sous les pointillés (ajouté en 0.9.8.4, retiré en 0.9.8.8 : seuls les tirets)
+    const halo = null;
+    /* pointillés du second zonage : noirs, ou blancs quand les contours du zonage principal sont surtout foncés
+       (0.9.8.5, sans liseré depuis 0.9.8.8). Choix pour toute la carte ; les deux zonages se dessinent dans un ordre
        quelconque : le premier qui finit attend l'autre (map._uxZ1Dark, map._uxDash). */
     if (outline) {
       map._uxDash = (dark) => {
         layer.setStyle({ color: dark ? "#fff" : "#161616", opacity: dark ? 0.95 : 0.7 });
-        // liseré sombre léger (0.9.8.6) : il détache le pointillé blanc d'un contour clair sans alourdir la carte
-        halo.setStyle({ color: dark ? "#161616" : "#fff", opacity: dark ? 0.18 : 0.9, weight: dark ? 2 : mode === "iris" ? 2.5 : 3 });
       };
       if (map._uxZ1Dark !== undefined) map._uxDash(map._uxZ1Dark);
     } else {
@@ -1264,7 +1256,7 @@ async function renderMap(info, rows, body, jobs, selId, b = {}) {
     !sizeC
       ? 6
       : v === null || v === undefined || Number.isNaN(v)
-        ? SIZE_GEN // cellule vide : taille générique (0.9.8.4), absente de la légende
+        ? Number(b.mapSizeEmpty) || SIZE_GEN // cellule vide : taille générique (0.9.8.4), réglable (0.9.8.7), absente de la légende
         : !(Number.isFinite(v) && v > 0 && sizeMax > 0)
         ? SIZE_R[0]
         : Math.sqrt(SIZE_R[0] ** 2 + (SIZE_R[1] ** 2 - SIZE_R[0] ** 2) * Math.min(1, v / sizeMax));
@@ -1302,7 +1294,8 @@ async function renderMap(info, rows, body, jobs, selId, b = {}) {
           cv2: colorC2 ? r[colorC2.colId] : null,
           rv: ringC ? r[ringC.colId] : null,
           sv: sumC ? toNum(r[sumC.colId]) : null,
-          sz: sizeC ? toNum(r[sizeC.colId]) : null,
+          // cellule vide ou en erreur : null (taille « sans valeur ») ; toNum(null) vaudrait 0 (corrigé en 0.9.8.7)
+          sz: sizeC ? (isEmpty(r[sizeC.colId]) || isErr(r[sizeC.colId]) ? null : toNum(r[sizeC.colId])) : null,
           shv: shapeC ? (isEmpty(r[shapeC.colId]) || isErr(r[shapeC.colId]) ? "" : textOf(shapeC, shapeO, r[shapeC.colId])) : null,
           code: comC ? communeCode(comC, r[comC.colId]) : null,
           zc: Object.fromEntries(zcCols.map(([k, c]) => [k, textOf(c, parseJSON(c.widgetOptions), r[c.colId])])),
