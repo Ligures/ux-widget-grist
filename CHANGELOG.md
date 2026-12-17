@@ -31,6 +31,7 @@ Les versions antérieures à 0.5.0 ont été développées avant la mise en dép
 ### Utilisateurs
 - *Corrigé* — **Second zonage** : les tirets sont toujours foncés, un peu plus épais et plus opaques ; ils ne passent plus en blanc, illisible sur le fond de carte et les zones claires.
 - *Nouveau* — **Nom du second zonage écrit dans la zone**, au choix de l'administrateur : en italique gris, plus petit, sous le nom du zonage principal. Conservé à l'impression et à l'export.
+- *Amélioré* — **Infobulles des zones et des QPV** : cadre fin et arrondi, texte aéré, ombre légère ; les étiquettes des points gardent leur cadre de couleur.
 - *Amélioré* — **Zones seulement partagées** (regroupements, ex. la circonscription voisine réduite à une commune partagée) : hachurées dans leur propre couleur et une nuance plus soutenue, au lieu du gris de 0.9.8.6 ; la zone des points reste visible dessous. Conservé à l'impression et à l'export.
 
 ### Administrateurs
@@ -38,6 +39,7 @@ Les versions antérieures à 0.5.0 ont été développées avant la mise en dép
 
 ### Développeurs
 - *Nouveau* — `b.zoneNames2` ; noms du second zonage : marqueurs `zlbl zlbl2` (`uxL2`, `z2` dans l'export), décalés sous le centre.
+- *Nouveau* — Classe `ztip` sur les infobulles de zones et de QPV (`.map-box .leaflet-tooltip.ztip`, aussi dans l'export).
 - *Nouveau* — `hatchFill(c)` : motif canvas (`CanvasPattern`, gardé par couleur) en `fillColor` des zones `partial`, `uxHatch` ; l'export recrée le motif (canvas par volet).
 - *Retiré* — Choix automatique blanc / noir des tirets (`map._uxZ1Dark`, `map._uxDash`, `colorLum`). Tirets : `#161616`, épaisseur 1,5 (1,2 en IRIS), opacité 0,85.
 

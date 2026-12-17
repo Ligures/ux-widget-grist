@@ -965,7 +965,7 @@ async function drawZones(map, pts, comC, keepView, b, sumC, opt = {}) {
               (what
                 ? `<br>${esc(what)} : ${z.value === null || z.value === "" ? "—" : esc(typeof z.value === "number" ? fmtN(z.value) : z.value)}`
                 : ""),
-            { sticky: true },
+            { sticky: true, className: "ztip" },
           );
         },
       },
@@ -987,7 +987,7 @@ async function drawZones(map, pts, comC, keepView, b, sumC, opt = {}) {
           renderer: map._uxRdr,
           // étiquette du second zonage choisie : toute sa surface réagit au survol (fond transparent)
           style: { color: "#000", weight: 16, opacity: 0, fill: hoverSecond, fillOpacity: 0 },
-          onEachFeature: (f, l) => l.bindTooltip(`<b>${esc(f.properties.name)}</b>`, { sticky: true }),
+          onEachFeature: (f, l) => l.bindTooltip(`<b>${esc(f.properties.name)}</b>`, { sticky: true, className: "ztip" }),
         },
       ).addTo(map);
     // second zonage : plus de liseré sous les pointillés (ajouté en 0.9.8.4, retiré en 0.9.8.8 : seuls les tirets)
@@ -1503,7 +1503,7 @@ async function renderMap(info, rows, body, jobs, selId, b = {}) {
               qpv.polys.find((P) => P.props.code_qp === f.properties?.code_qp)?.props || f.properties || {};
             l.bindTooltip(
               `<b>QPV ${esc(pr.lib_qp || pr.code_qp || "")}</b><br>${esc(pr.lib_com || "")} · ${esc(pr.code_qp || "")}<br>${nIn(pr)} point(s) dedans ou à proximité`,
-              { sticky: true },
+              { sticky: true, className: "ztip" },
             );
           },
         }).addTo(map);
@@ -1855,7 +1855,7 @@ header h1{margin:0;font-size:17px;color:var(--b)}header p{margin:2px 0 0;font-si
 .map-legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:-1px;border:1px solid #fff;box-shadow:0 0 0 1px #ddd}
 .map-legend .sz{display:flex;align-items:center}.map-legend .sz span{display:inline-flex;justify-content:center;margin-right:6px}.map-legend .sz i{margin:0;background:#9a9ab8;vertical-align:middle}
 .map-legend .shp{display:flex;align-items:center}.map-legend .shp svg{margin-right:4px;flex:0 0 auto}
-.zlbl{background:none;border:none}.zlbl span{display:inline-block;transform:translate(-50%,-50%);white-space:nowrap;font:700 11px/1.2 Arial,sans-serif;color:#1e1e1e;text-shadow:0 0 2px #fff,0 0 2px #fff,0 0 3px #fff,0 0 4px #fff;pointer-events:none}.zlbl2 span{font:italic 400 10px/1.2 Arial,sans-serif;color:#3a3a3a;transform:translate(-50%,45%)}
+.leaflet-tooltip.ztip{border-radius:4px;border:1px solid #c8c8c8;box-shadow:0 1px 4px rgba(0,0,0,.25);padding:4px 8px}.leaflet-tooltip.ztip::before{border-color:transparent}.zlbl{background:none;border:none}.zlbl span{display:inline-block;transform:translate(-50%,-50%);white-space:nowrap;font:700 11px/1.2 Arial,sans-serif;color:#1e1e1e;text-shadow:0 0 2px #fff,0 0 2px #fff,0 0 3px #fff,0 0 4px #fff;pointer-events:none}.zlbl2 span{font:italic 400 10px/1.2 Arial,sans-serif;color:#3a3a3a;transform:translate(-50%,45%)}
 .qpvinfo{margin-top:3px;font-size:11px;color:#ce0500;font-weight:700}
 </style></head><body>
 <header><h1></h1><p id="lines"></p></header><div id="map"></div>

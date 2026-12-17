@@ -2740,6 +2740,18 @@ html.printone .block.printme > .bb > .map-box {
 .map-box .leaflet-tooltip-right::before {
   border-right-color: var(--tc, #c8c8c8);
 }
+/* infobulles des zones et des QPV (0.9.8.10) : cadre fin et arrondi, texte aéré ; les étiquettes de points gardent
+   leur cadre de couleur */
+.map-box .leaflet-tooltip.ztip {
+  border-radius: 4px;
+  border: 1px solid #c8c8c8;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+  padding: 4px 8px;
+  line-height: 1.35;
+}
+.map-box .leaflet-tooltip.ztip::before {
+  border-color: transparent;
+}
 
 /* Panneau de configuration */
 #config {
